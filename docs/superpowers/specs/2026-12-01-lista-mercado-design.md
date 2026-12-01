@@ -1,7 +1,7 @@
 # Lista de Mercado — Design
 
 Data: 2026-12-01
-Status: aguardando aprovação
+Status: aprovado (2026-12-01)
 
 ## 1. Intenção e o porquê
 
