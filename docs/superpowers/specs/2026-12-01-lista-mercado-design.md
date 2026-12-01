@@ -1,7 +1,7 @@
 # Lista de Mercado — Design
 
 Data: 2026-12-01
-Status: rascunho para aprovação
+Status: aguardando aprovação
 
 ## 1. Intenção e o porquê
 
@@ -49,7 +49,8 @@ O problema real:
 
 - **Plataforma:** PWA em **Angular** (escolha do usuário), instalada na tela de início
   do **iOS/Safari**.
-- **Hospedagem:** **Railway** (escolha do usuário), servindo os arquivos estáticos.
+- **Hospedagem:** **Cloudflare Pages** (gratuito). O usuário pensou primeiro no Railway,
+  mas trocou porque o Railway não tem plano gratuito (~US$ 5/mês) e o app é só estático.
 - **Idioma:** interface em português do Brasil.
 - **iOS:** sem Web Push confiável, sem Background Sync; o Safari pode apagar dados de
   sites não instalados que ficam sem uso. Instalado na tela de início, o risco cai,
@@ -60,7 +61,7 @@ O problema real:
 
 | | Abordagem | Trade-off |
 |---|---|---|
-| **A** | Tudo local (IndexedDB); Railway só serve estáticos; backup manual via arquivo | Mais simples, 100% offline, custo ~zero. Backup depende do usuário. |
+| **A** | Tudo local (IndexedDB); hospedagem só serve estáticos; backup manual via arquivo | Mais simples, 100% offline, custo ~zero. Backup depende do usuário. |
 | B | Backend no Railway (Node + Postgres) com sincronização contínua | Backup automático, mas exige identidade, banco sempre ligado e lógica de sync offline. Complexidade desproporcional para um usuário. |
 | C | A agora + backup em nuvem opcional depois (blob guardado por código secreto) | Mantém a simplicidade de A e permite evoluir. |
 
@@ -72,7 +73,7 @@ completo (o mesmo arquivo pode, no futuro, ser enviado a um endpoint de backup).
 
 - Angular PWA + service worker, instalável no iOS.
 - Dados apenas no aparelho (IndexedDB).
-- Deploy no Railway como site estático.
+- Deploy na Cloudflare Pages como site estático.
 - Exportação para WhatsApp pela folha de compartilhamento do sistema (Web Share API),
   com fallback para copiar o texto.
 - Backup = arquivo JSON exportado/importado pelo usuário.
@@ -206,10 +207,14 @@ transferência e mostra um aviso. Opção de incluir ou não os itens já marcad
 
 ## 9. Deploy
 
-- Railway, um serviço que serve o build estático (ex.: Caddy/nginx ou um servidor Node
-  mínimo). Deve servir `index.html` como fallback de rotas, cabeçalhos corretos para o
-  `ngsw.json`/service worker (sem cache longo) e cache longo para os assets com hash.
-- Deploy a partir do branch principal do GitHub.
+- **Cloudflare Pages**, ligado ao repositório GitHub, com build automático a cada push no
+  branch principal e previews por branch.
+- Fallback de rotas para `index.html` (SPA) via `_redirects` ou rotas do Angular
+  configuradas para isso.
+- Cabeçalhos via arquivo `_headers`: sem cache longo para `index.html`, `ngsw.json`,
+  `ngsw-worker.js` e `manifest.webmanifest`; cache longo e imutável para os assets com hash.
+- Se no futuro vier o backup em nuvem (C), o backend fica à parte (ex.: Railway ou
+  Cloudflare Workers), sem mudar a hospedagem do app.
 
 ## 10. Porta aberta para C (não construir agora)
 
@@ -224,7 +229,7 @@ transferência e mostra um aviso. Opção de incluir ou não os itens já marcad
 - Versão do Angular e bibliotecas (sugestão: Angular atual com standalone components e
   signals; Dexie para IndexedDB; Angular Material ou CSS próprio leve, com prioridade para
   interface limpa e alvos de toque grandes).
-- Estrutura do projeto, estratégia de testes, servidor estático no Railway.
+- Estrutura do projeto e estratégia de testes.
 - Design visual (cores, tipografia, ícones), respeitando o espírito "simples e fluido",
   com tema claro e escuro seguindo o sistema.
 - Conteúdo exato dos modelos de fábrica e do dicionário de seções.
