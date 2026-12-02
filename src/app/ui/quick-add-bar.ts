@@ -62,6 +62,7 @@ export class QuickAddBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
     // Publish the bar's real height (suggestions included, safe-area included) so the FAB, toast
     // and page padding can stack above it.
     afterNextRender(() => {
@@ -69,7 +70,10 @@ export class QuickAddBar {
       const root = document.documentElement;
       const ro = new ResizeObserver(() => root.style.setProperty('--bar-h', `${this.host.nativeElement.offsetHeight}px`));
       ro.observe(this.host.nativeElement);
-      inject(DestroyRef).onDestroy(() => ro.disconnect());
+      destroyRef.onDestroy(() => {
+        ro.disconnect();
+        root.style.removeProperty('--bar-h');
+      });
     });
   }
 
