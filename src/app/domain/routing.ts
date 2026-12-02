@@ -14,6 +14,14 @@ function mostRecentlyUsed(lists: readonly ShoppingList[]): ShoppingList | undefi
   return best;
 }
 
+/** The list type routing wants for a name: learned preference first, then the dictionary default. */
+export function resolveQuickAddType(
+  name: string,
+  catalog: ReadonlyMap<string, CatalogEntry>,
+): ListType | undefined {
+  return catalog.get(normalizeName(name))?.preferredType ?? lookupDictionary(name)?.defaultType;
+}
+
 /** Picks the list a quick-added item should go to, or asks for the default list to be created. */
 export function resolveQuickAddTarget(
   name: string,
@@ -24,8 +32,7 @@ export function resolveQuickAddTarget(
   const fallback = mostRecentlyUsed(active);
   if (!fallback) return { createDefault: { name: 'Compras', type: 'mercado' } };
 
-  const type: ListType | undefined =
-    catalog.get(normalizeName(name))?.preferredType ?? lookupDictionary(name)?.defaultType;
+  const type = resolveQuickAddType(name, catalog);
   const ofType = type ? mostRecentlyUsed(active.filter((l) => l.type === type)) : undefined;
   return { list: ofType ?? fallback };
 }

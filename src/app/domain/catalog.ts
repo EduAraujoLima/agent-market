@@ -6,6 +6,8 @@ export function learnFromAdd(
   item: ListItem,
   listType: ListType,
   now: string,
+  /** Only true when the user explicitly chose the destination; otherwise keep the previous preferredType. */
+  learnType = true,
 ): CatalogEntry {
   const prev = catalog.get(item.normalizedName);
   return {
@@ -15,7 +17,7 @@ export function learnFromAdd(
     id: item.normalizedName,
     name: item.name,
     section: item.section,
-    preferredType: listType,
+    ...(learnType ? { preferredType: listType } : {}),
     updatedAt: now,
   };
 }

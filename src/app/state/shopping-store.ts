@@ -7,7 +7,7 @@ import {
   CatalogEntry, ListItem, ListType, SectionId, Settings, ShoppingList, Template, TemplateItem,
 } from '../domain/model';
 import { normalizeName } from '../domain/normalize';
-import { resolveQuickAddTarget } from '../domain/routing';
+import { resolveQuickAddTarget, resolveQuickAddType } from '../domain/routing';
 import { buildFactoryTemplates } from '../domain/seed';
 import { computeSuggestions, Suggestion } from '../domain/suggestions';
 
@@ -96,10 +96,18 @@ export class ShoppingStore {
   async quickAdd(name: string, targetListId?: string): Promise<{ result: AddItemResult; list: ShoppingList | null }> {
     if (!name.trim()) return { result: { kind: 'ignored' }, list: null };
     const out = await this.repo.transaction(async () => {
-      const list = (targetListId ? this.listsSig().find(l => l.id === targetListId) : undefined)
-        ?? this.quickAddTarget(name)
-        ?? (await this.newList({ name: 'Compras', type: 'mercado' }));
-      return { list, result: await this.addInTx(list, { name }) };
+      // Resolve inside the transaction from stored data, so concurrent quick-adds cannot both create "Compras".
+      const active = (await this.repo.getLists()).filter(l => l.status === 'active');
+      const cat = await this.catalogMap();
+      const chosen = targetListId ? active.find(l => l.id === targetListId) : undefined;
+      let list = chosen;
+      if (!list) {
+        const t = resolveQuickAddTarget(name, active, cat);
+        list = 'list' in t ? t.list : await this.newList({ name: 'Compras', type: 'mercado' });
+      }
+      // Learn the type only when the user picked the destination, or routing's wanted type was honored.
+      const learnType = !!chosen || list.type === resolveQuickAddType(name, cat);
+      return { list, result: await this.addInTx(list, { name }, learnType) };
     });
     await this.reload();
     return { result: out.result, list: this.listsSig().find(l => l.id === out.list.id) ?? out.list };
@@ -374,6 +382,7 @@ export class ShoppingStore {
   /** Adds an item inside an open transaction; learns from the add and touches the list. */
   private async addInTx(
     list: ShoppingList, input: { name: string; quantity?: string; note?: string; section?: SectionId },
+    learnType = true,
   ): Promise<AddItemResult> {
     const now = this.now();
     const existing = await this.repo.getItems(list.id);
@@ -384,7 +393,7 @@ export class ShoppingStore {
       const note = input.note?.trim();
       const item = note ? { ...res.item, note } : res.item;
       await this.repo.putItems([item]);
-      await this.repo.putCatalog([learnFromAdd(cat, item, list.type, now)]);
+      await this.repo.putCatalog([learnFromAdd(cat, item, list.type, now, learnType)]);
       res.item = item;
     }
     const l = await this.repo.getList(list.id);

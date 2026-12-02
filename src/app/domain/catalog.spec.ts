@@ -21,6 +21,12 @@ describe('learnFromAdd', () => {
     expect(e).toMatchObject({ name: 'Açúcar', section: 'padaria', preferredType: 'casa', purchaseCounts: { mercado: 3 } });
     expect(cat.get('acucar')?.name).toBe('acucar');
   });
+  it('with learnType=false keeps the previous preferredType (or none)', () => {
+    const fresh = learnFromAdd(new Map(), item('Açúcar', 'acucar'), 'mercado', now, false);
+    expect(fresh.preferredType).toBeUndefined();
+    const cat = new Map([['acucar', entry({ preferredType: 'casa' })]]);
+    expect(learnFromAdd(cat, item('Açúcar', 'acucar'), 'mercado', now, false).preferredType).toBe('casa');
+  });
 });
 
 describe('learnSectionChange', () => {

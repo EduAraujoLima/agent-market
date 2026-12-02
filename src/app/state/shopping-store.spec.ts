@@ -57,6 +57,35 @@ describe('ShoppingStore', () => {
     expect(store.catalog().get('arroz')?.preferredType).toBe('casa');
   });
 
+  it('quickAdd fallback does not learn a type: Dipirona later routes to a Farmácia list created afterwards', async () => {
+    await store.createList({ name: 'Compras', type: 'mercado' });
+    const first = await store.quickAdd('Dipirona');
+    expect(first.list!.type).toBe('mercado'); // only Compras exists: fallback
+    expect(store.catalog().get('dipirona')?.preferredType).toBeUndefined();
+    const farm = await store.createList({ name: 'Farmácia', type: 'farmacia' });
+    expect(store.quickAddTarget('dipirona')?.id).toBe(farm.id);
+  });
+
+  it('quickAdd learns the type when the chosen list matches the resolved type', async () => {
+    const farm = await store.createList({ name: 'Farmácia', type: 'farmacia' });
+    await store.quickAdd('Dipirona');
+    expect(store.catalog().get('dipirona')?.preferredType).toBe('farmacia');
+    expect(store.quickAddTarget('dipirona')?.id).toBe(farm.id);
+  });
+
+  it('addItem inside a list learns that list type', async () => {
+    const casa = await store.createList({ name: 'Casa', type: 'casa' });
+    await store.addItem(casa.id, { name: 'Pilha' });
+    expect(store.catalog().get('pilha')?.preferredType).toBe('casa');
+  });
+
+  it('two concurrent quickAdds with no lists create exactly one Compras', async () => {
+    await Promise.all([store.quickAdd('Arroz'), store.quickAdd('Feijão')]);
+    const compras = store.activeLists().filter(l => l.name === 'Compras');
+    expect(compras.length).toBe(1);
+    expect(store.itemsFor(compras[0].id)().map(i => i.name).sort()).toEqual(['Arroz', 'Feijão']);
+  });
+
   it('completeList move: new active list, counts and catalog updated', async () => {
     const l = await store.createList({ name: 'Semana', type: 'mercado' });
     await store.addItem(l.id, { name: 'Arroz' });
