@@ -11,7 +11,8 @@ describe('shared cupom primitives', () => {
   it('bundles fonts instead of loading them from Google Fonts', () => {
     const css = stylesSource + primitivesSource;
     expect(css).not.toContain('fonts.googleapis.com');
-    expect(css).toContain('@fontsource/ibm-plex-mono');
+    expect(css).toContain('@fontsource/ibm-plex-mono/');
+    expect(css).toContain('@fontsource/ibm-plex-sans-condensed/');
   });
 
   it('renders .btn-primary with the accent token as background', () => {

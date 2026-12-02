@@ -12,7 +12,9 @@
           "/index.html",
           "/manifest.webmanifest",
           "/*.css",
-          "/*.js"
+          "/*.js",
+          "/media/*-latin-*.woff2",
+          "/media/*-latin-ext-*.woff2"
         ]
       }
     },

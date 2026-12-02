@@ -20,12 +20,12 @@
     content: ''; display: block; flex: none; height: 12px; background: var(--paper);
   }
   &::before {
-    -webkit-mask: radial-gradient(circle 6px at 50% 0, transparent 98%, #000) 0 0 / 16px 100%;
-    mask: radial-gradient(circle 6px at 50% 0, transparent 98%, #000) 0 0 / 16px 100%;
+    -webkit-mask: radial-gradient(circle 6px at 50% 0, transparent 98%, black) 0 0 / 16px 100%;
+    mask: radial-gradient(circle 6px at 50% 0, transparent 98%, black) 0 0 / 16px 100%;
   }
   &::after {
-    -webkit-mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, #000) 0 0 / 16px 100%;
-    mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, #000) 0 0 / 16px 100%;
+    -webkit-mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, black) 0 0 / 16px 100%;
+    mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, black) 0 0 / 16px 100%;
   }
 }
 
