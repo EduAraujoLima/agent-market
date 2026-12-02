@@ -24,9 +24,12 @@ O teste e2e serve o build com `npx serve` na porta 4300, adiciona itens, fica of
 4. Build output directory: `dist/lista-mercado/browser`
 5. Variável de ambiente: `NODE_VERSION=22`
 
-`public/_redirects` envia qualquer rota para `/index.html` (SPA) e `public/_headers` mantém `index.html`, `ngsw.json`, `ngsw-worker.js` e `manifest.webmanifest` sem cache, para que atualizações cheguem; JS e CSS têm hash e cache longo.
+Não há `_redirects`: sem `404.html` no build, o Cloudflare Pages já trata o site como SPA e serve `index.html` para rotas desconhecidas (a regra `/* /index.html 200` seria sinalizada como loop). `public/_headers` mantém `ngsw.json`, `ngsw-worker.js` e `manifest.webmanifest` sem cache, para que atualizações cheguem; JS e CSS têm hash e cache longo.
 
-Verificar após o deploy: `curl -I https://<seu-site>/ngsw-worker.js` deve mostrar `Cache-Control: no-cache`.
+Verificar após o deploy:
+
+- `curl -I https://<seu-site>/ngsw-worker.js` deve mostrar `Cache-Control: no-cache`.
+- Abrir um link direto como `https://<seu-site>/historico` (aba nova, sem passar pela home) deve carregar o app, não um 404.
 
 ## Instalar no iPhone
 
