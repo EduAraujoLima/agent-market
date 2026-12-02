@@ -171,4 +171,29 @@ describe('Home', () => {
       expect(toastText()).toContain('Não foi possível adicionar “Arroz”. Tente de novo.');
     });
   });
+
+  describe('backup reminder banner', () => {
+    afterEach(() => vi.useRealTimers());
+    const banner = () => el().querySelector('.backup-banner') as HTMLElement | null;
+
+    it('is hidden for a fresh install', async () => {
+      await mount();
+      expect(banner()).toBeNull();
+    });
+
+    it('shows after 14+ days with an Exportar link, and dismisses for the session', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 20 * 86400000 });
+      await mount();
+      expect(banner()!.textContent).toContain('Faz tempo que você não faz backup');
+      const link = banner()!.querySelector('a')!;
+      expect(link.textContent).toContain('Exportar');
+      expect(link.getAttribute('href')).toBe('/config');
+      (banner()!.querySelector('button') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(banner()).toBeNull();
+      fixture.nativeElement.remove();
+      await mount();
+      expect(banner()).toBeNull();
+    });
+  });
 });

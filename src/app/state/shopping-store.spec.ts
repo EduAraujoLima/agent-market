@@ -155,12 +155,16 @@ describe('ShoppingStore', () => {
     expect(await repo.getAllItems()).toEqual([]);
   });
 
-  it('exportBackup sets lastBackupAt; reminder is off afterwards', async () => {
+  it('exportBackup does not persist lastBackupAt; markBackupDone does and silences the reminder', async () => {
     expect(store.settings().lastBackupAt).toBeUndefined();
     const file = await store.exportBackup();
     expect(file.formatVersion).toBe(1);
-    expect(store.settings().lastBackupAt).toBe(file.exportedAt);
     expect(file.settings.lastBackupAt).toBe(file.exportedAt);
+    expect(store.settings().lastBackupAt).toBeUndefined();
+    expect((await repo.getSettings())?.lastBackupAt).toBeUndefined();
+    await store.markBackupDone();
+    expect(store.settings().lastBackupAt).toBeDefined();
+    expect((await repo.getSettings())?.lastBackupAt).toBe(store.settings().lastBackupAt);
     expect(store.showBackupReminder()).toBe(false);
   });
 

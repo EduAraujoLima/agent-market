@@ -6,6 +6,8 @@ export const NAVIGATOR = new InjectionToken<Navigator>('NAVIGATOR', {
   factory: () => globalThis.navigator,
 });
 
+const REVOKE_DELAY_MS = 1000;
+
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 
 @Injectable({ providedIn: 'root' })
@@ -51,6 +53,7 @@ export class ShareService {
     this.doc.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    // Safari may still be reading the blob after click(); revoke later so the download is not cancelled.
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
   }
 }

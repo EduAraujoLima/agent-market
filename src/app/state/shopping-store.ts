@@ -33,9 +33,16 @@ export class ShoppingStore {
   readonly templates = this.templatesSig.asReadonly();
   readonly catalog = this.catalogSig.asReadonly();
   readonly settings = this.settingsSig.asReadonly();
+  private readonly reminderDismissed = signal(false);
+  /** The home banner is dismissed for the rest of the session (memory only). */
+  readonly backupReminderDismissed = this.reminderDismissed.asReadonly();
   readonly showBackupReminder = computed(
     () => this.loaded() && needsBackupReminder(this.settingsSig(), new Date()),
   );
+
+  dismissBackupReminder(): void {
+    this.reminderDismissed.set(true);
+  }
 
   async init(): Promise<void> {
     await this.repo.transaction(async () => {
@@ -261,11 +268,17 @@ export class ShoppingStore {
     await this.reload();
   }
 
+  /** Builds the backup file without touching stored data; call markBackupDone() once it was actually saved. */
   async exportBackup(): Promise<BackupFile> {
     const now = this.now();
-    await this.repo.putSettings({ ...this.settingsSig(), lastBackupAt: now, updatedAt: now });
+    const snap = this.snapshot();
+    return buildBackup({ ...snap, settings: { ...snap.settings, lastBackupAt: now } }, now);
+  }
+
+  async markBackupDone(): Promise<void> {
+    const now = this.now();
+    await this.repo.putSettings({ ...((await this.repo.getSettings()) ?? this.settingsSig()), lastBackupAt: now, updatedAt: now });
     await this.reload();
-    return buildBackup(this.snapshot(), now);
   }
 
   async importBackup(data: ParseResult & { ok: true }): Promise<void> {

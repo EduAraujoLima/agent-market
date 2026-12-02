@@ -49,6 +49,10 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 const hasIdAndName = (v: unknown): v is Record<string, unknown> =>
   isObject(v) && typeof v['id'] === 'string' && typeof v['name'] === 'string';
 
+const hasValidTemplate = (t: unknown): boolean =>
+  hasIdAndName(t) && Array.isArray(t['items']) &&
+  t['items'].every(i => isObject(i) && typeof i['name'] === 'string' && typeof i['section'] === 'string');
+
 const invalid = (): ParseResult => ({ ok: false, error: ERR_INVALID });
 
 export function parseBackup(text: string): ParseResult {
@@ -66,8 +70,8 @@ export function parseBackup(text: string): ParseResult {
 
   const { lists: rawLists, templates, catalog, settings } = raw;
   if (!Array.isArray(rawLists) || !Array.isArray(templates) || !Array.isArray(catalog)) return invalid();
-  if (!isObject(settings) || typeof settings['firstUseAt'] !== 'string') return invalid();
-  if (!templates.every(hasIdAndName)) return invalid();
+  if (!isObject(settings) || settings['id'] !== 'settings' || typeof settings['firstUseAt'] !== 'string') return invalid();
+  if (!templates.every(hasValidTemplate)) return invalid();
   if (!catalog.every(c => isObject(c) && typeof c['id'] === 'string')) return invalid();
 
   const lists: ShoppingList[] = [];

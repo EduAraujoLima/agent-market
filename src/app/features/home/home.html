@@ -1,6 +1,14 @@
 <main>
   <h1>Minhas listas</h1>
 
+  @if (showReminder()) {
+    <div class="backup-banner" role="status">
+      <span class="msg">Faz tempo que você não faz backup</span>
+      <a routerLink="/config">Exportar</a>
+      <button type="button" aria-label="Dispensar aviso de backup" (click)="store.dismissBackupReminder()">✕</button>
+    </div>
+  }
+
   @for (g of groups(); track g.id) {
     <section class="group">
       <h2><span aria-hidden="true">{{ g.icon }}</span> {{ g.label }}</h2>

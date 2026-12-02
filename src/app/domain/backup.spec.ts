@@ -102,6 +102,23 @@ describe('backup', () => {
     for (const x of [a, b, c, d]) expect(parse(x)).toEqual({ ok: false, error: INVALID });
   });
 
+  it('rejects settings without id "settings"', () => {
+    const a = valid(); delete a.settings.id;
+    const b = valid(); b.settings.id = 'other';
+    const c = valid(); c.settings.id = 1;
+    for (const x of [a, b, c]) expect(parse(x)).toEqual({ ok: false, error: INVALID });
+  });
+
+  it('rejects templates whose items are not an array of named, sectioned items', () => {
+    const a = valid(); delete a.templates[0].items;
+    const b = valid(); b.templates[0].items = 'x';
+    const c = valid(); c.templates[0].items = [null];
+    const d = valid(); d.templates[0].items = [{ name: 'Arroz' }];
+    const e = valid(); e.templates[0].items = [{ section: 'outros' }];
+    const f = valid(); f.templates[0].items = [{ name: 3, section: 'outros' }];
+    for (const x of [a, b, c, d, e, f]) expect(parse(x)).toEqual({ ok: false, error: INVALID });
+  });
+
   it('names the file with the local date', () => {
     expect(backupFileName(new Date(2026, 11, 1, 23, 59))).toBe('lista-mercado-backup-2026-12-01.json');
     expect(backupFileName(new Date(2026, 0, 5, 0, 1))).toBe('lista-mercado-backup-2026-01-05.json');

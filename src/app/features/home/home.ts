@@ -44,6 +44,10 @@ export class Home {
     return list ? `→ ${list.name}` : '→ Compras (nova)';
   });
 
+  protected readonly showReminder = computed(
+    () => this.store.showBackupReminder() && !this.store.backupReminderDismissed(),
+  );
+
   protected readonly groups = computed(() =>
     LIST_TYPES.map(t => ({ ...t, lists: this.store.activeLists().filter(l => l.type === t.id) }))
       .filter(g => g.lists.length),

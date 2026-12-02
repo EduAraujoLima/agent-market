@@ -1,0 +1,33 @@
+:host { display: block; }
+main { padding: var(--space-3) var(--space-4) var(--space-6); max-width: 640px; margin: 0 auto; }
+.top { display: flex; align-items: center; gap: var(--space-2); min-height: 56px; }
+h1 { flex: 1; margin: 0; font-size: 1.3rem; font-weight: 700; }
+.back, .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none;
+  color: var(--text); font-size: 1.3rem; text-decoration: none; cursor: pointer; flex: none; }
+.icon-btn.danger { color: var(--danger); }
+.card { margin-top: var(--space-4); padding: var(--space-4); border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--border); }
+h2 { margin: 0 0 var(--space-2); font-size: .85rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--text-muted); }
+.hint { color: var(--text-muted); margin: 0 0 var(--space-3); line-height: 1.4; }
+.last { margin: 0 0 var(--space-2); font-weight: 600; }
+.error { margin: var(--space-3) 0 0; color: var(--danger); line-height: 1.4; }
+.empty { color: var(--text-muted); padding: var(--space-3) 0; }
+.sheet-title { font-size: 1.1rem; margin: 0 0 var(--space-2); text-transform: none; letter-spacing: 0; color: var(--text); }
+label { display: block; margin: var(--space-3) 0 var(--space-1); font-size: .85rem; color: var(--text-muted); }
+input[type='text'], input[type='search'], select { width: 100%; min-height: 48px; padding: 0 var(--space-3);
+  border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: 16px; }
+.primary, .plain, .file-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px;
+  margin-top: var(--space-3); border-radius: var(--radius-lg); font: inherit; font-weight: 600; cursor: pointer; }
+.primary { border: 0; background: var(--accent); color: var(--accent-fg); }
+.primary:disabled { opacity: .5; }
+.danger-bg { background: var(--danger); color: var(--danger-fg); }
+.plain, .file-btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+.file-btn { position: relative; overflow: hidden; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.search { margin-bottom: var(--space-2); }
+.cat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); padding: var(--space-1) 0 var(--space-2);
+  border-bottom: 1px solid var(--border); }
+.cat-name { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; font-weight: 500; overflow-wrap: anywhere; }
+.cat-section { order: 3; flex: 1 0 100%; min-height: 44px; font-size: 15px; }

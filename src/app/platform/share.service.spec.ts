@@ -79,7 +79,20 @@ describe('ShareService.shareFile', () => {
     expect(await svc.shareFile(file)).toBe('downloaded');
     expect(a.download).toBe('backup.json');
     expect(click).toHaveBeenCalled();
-    expect(revoke).toHaveBeenCalledWith('blob:x');
+  });
+
+  it('defers revoking the object URL so Safari can finish the download', async () => {
+    vi.useFakeTimers();
+    try {
+      const svc = setup({ canShare: vi.fn().mockReturnValue(false) });
+      const { revoke } = spyDownload();
+      await svc.shareFile(file);
+      expect(revoke).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+      expect(revoke).toHaveBeenCalledWith('blob:x');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('downloads when share fails with a non-abort error', async () => {

@@ -22,3 +22,11 @@ h1 { font-size: 1.6rem; margin: var(--space-4) 0 var(--space-5); font-weight: 70
 .sheet-title { font-size: 1rem; margin: 0 0 var(--space-2); }
 .sheet-option { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: 0 var(--space-2);
   border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.backup-banner { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border-radius: var(--radius-lg);
+  background: var(--highlight); color: var(--text); border: 1px solid var(--border); }
+.backup-banner .msg { flex: 1; font-size: .9rem; }
+.backup-banner a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3);
+  border-radius: var(--radius-lg); background: var(--accent); color: var(--accent-fg); font-weight: 600; text-decoration: none; }
+.backup-banner button { width: 44px; height: 44px; border: 0; background: none; color: var(--text-muted);
+  font-size: 1.1rem; cursor: pointer; }

@@ -1,0 +1,63 @@
+<main>
+  <header class="top">
+    <a class="back" routerLink="/" aria-label="Voltar">←</a>
+    <h1>Config</h1>
+  </header>
+
+  <section class="card">
+    <h2>Backup</h2>
+    <p class="hint">Seus dados ficam só neste celular. Guarde um backup em Arquivos ou mande para você no WhatsApp.</p>
+    <p class="last">Último backup: {{ lastBackup() }}</p>
+    <button type="button" class="primary" [disabled]="busy()" (click)="exportBackup()">Exportar backup</button>
+    <label class="file-btn">
+      Importar backup
+      <input type="file" accept=".json,application/json" (change)="onFile($event)" />
+    </label>
+    @if (importError(); as err) {
+      <p class="error" role="alert">{{ err }}</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Catálogo</h2>
+    <p class="hint">Itens que o app aprendeu das suas compras. Renomeie, mude a seção ou apague.</p>
+    <input type="search" class="search" placeholder="Buscar item…" aria-label="Buscar item no catálogo"
+      [value]="query()" (input)="query.set($any($event.target).value)" />
+    @for (e of entries(); track e.id) {
+      <div class="cat-row">
+        <span class="cat-name">{{ e.name }}</span>
+        <select class="cat-section" [attr.aria-label]="'Seção de ' + e.name" (change)="setSection(e, $event)">
+          @for (s of sections; track s.id) {
+            <option [value]="s.id" [selected]="s.id === e.section">{{ s.icon }} {{ s.label }}</option>
+          }
+        </select>
+        <button type="button" class="icon-btn" [attr.aria-label]="'Renomear ' + e.name" (click)="openRename(e)">✎</button>
+        <button type="button" class="icon-btn danger" [attr.aria-label]="'Apagar ' + e.name" (click)="openDelete(e)">🗑</button>
+      </div>
+    } @empty {
+      <p class="empty">{{ query().trim() ? 'Nenhum item encontrado.' : 'O catálogo está vazio. Ele aprende conforme você adiciona itens.' }}</p>
+    }
+  </section>
+</main>
+
+<app-bottom-sheet [open]="sheet() === 'import'" (closed)="cancelImport()">
+  <h2 class="sheet-title">Restaurar backup?</h2>
+  <p class="hint">{{ summary() }}</p>
+  <button type="button" class="primary danger-bg" (click)="confirmImport()">Substituir tudo</button>
+  <button type="button" class="plain" (click)="cancelImport()">Cancelar</button>
+</app-bottom-sheet>
+
+<app-bottom-sheet [open]="sheet() === 'rename'" (closed)="sheet.set(null)">
+  <h2 class="sheet-title">Renomear item</h2>
+  <label for="cat-rename">Nome</label>
+  <input id="cat-rename" type="text" [value]="nameDraft()" (input)="nameDraft.set($any($event.target).value)"
+    (keydown.enter)="saveRename()" />
+  <button type="button" class="primary" [disabled]="!nameDraft().trim()" (click)="saveRename()">Salvar</button>
+</app-bottom-sheet>
+
+<app-bottom-sheet [open]="sheet() === 'delete'" (closed)="sheet.set(null)">
+  <h2 class="sheet-title">Apagar “{{ target()?.name }}” do catálogo?</h2>
+  <p class="hint">Ele deixa de aparecer nas sugestões. Suas listas não mudam.</p>
+  <button type="button" class="primary danger-bg" (click)="confirmDelete()">Apagar do catálogo</button>
+  <button type="button" class="plain" (click)="sheet.set(null)">Cancelar</button>
+</app-bottom-sheet>
