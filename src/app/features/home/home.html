@@ -1,5 +1,8 @@
 <main>
-  <h1>Minhas listas</h1>
+  <header class="head">
+    <p class="meta date">{{ dateLine }}</p>
+    <h1>{{ headline() }}</h1>
+  </header>
 
   @if (showReminder()) {
     <div class="backup-banner" role="status">
@@ -9,43 +12,61 @@
     </div>
   }
 
-  @for (g of groups(); track g.id) {
-    <section class="group">
-      <h2><span aria-hidden="true">{{ g.icon }}</span> {{ g.label }}</h2>
-      @for (l of g.lists; track l.id) {
-        <a class="list-row" [routerLink]="['/lista', l.id]">
-          <span class="name">{{ l.name }}{{ occasion(l) }}</span>
-          <span class="progress">{{ progress(l) }}</span>
-        </a>
-      }
-    </section>
-  } @empty {
+  @if (rows().length) {
+    <div class="receipt lists">
+      <div class="rows">
+        @for (r of rows(); track r.list.id) {
+          <a class="list-row" [routerLink]="['/lista', r.list.id]">
+            <span class="line">
+              <span class="name">{{ r.list.name }}</span>
+              <span class="leader" aria-hidden="true"></span>
+              <span class="count">{{ r.done }}/{{ r.total }}</span>
+            </span>
+            <span class="sub">
+              <span class="meta">{{ r.meta }}</span>
+              @if (r.done > 0) {
+                <span class="track" role="progressbar" aria-label="Progresso de {{ r.list.name }}"
+                  [attr.aria-valuenow]="r.done" aria-valuemin="0" [attr.aria-valuemax]="r.total">
+                  <span class="fill" [style.width.%]="(r.done / r.total) * 100"></span>
+                </span>
+              }
+            </span>
+          </a>
+        }
+      </div>
+    </div>
+  } @else {
     <p class="empty">Nenhuma lista ainda. Digite algo embaixo e eu crio a primeira para você.</p>
   }
 
-  <nav class="footer-links" aria-label="Mais">
-    <a routerLink="/modelos"><span aria-hidden="true">📋</span> Modelos</a>
-    <a routerLink="/historico"><span aria-hidden="true">🕘</span> Histórico</a>
-    <a routerLink="/config"><span aria-hidden="true">⚙️</span> Config</a>
+  <nav class="links" aria-label="Mais">
+    <a routerLink="/nova">Nova lista</a>
+    <a routerLink="/modelos">Modelos</a>
+    <a routerLink="/historico">Histórico</a>
+    <a routerLink="/config" class="end">Config</a>
   </nav>
 </main>
 
-<a class="fab" routerLink="/nova">+ Nova lista</a>
-
 <app-quick-add-bar
-  placeholder="Lembrei de algo…"
+  placeholder="lembrei de algo…"
   [targetLabel]="targetLabel()"
   [suggestions]="suggestions()"
   (textChange)="text.set($event)"
   (targetClick)="sheetOpen.set(true)"
-  (submitted)="add($event)" />
+  (submitted)="add($event)">
+  @if (chips().length) {
+    <div chips class="chips">
+      @for (c of chips(); track c) {
+        <button type="button" class="chip-add" (click)="add(c, chipTarget()!.id)">+ {{ c }}</button>
+      }
+    </div>
+  }
+</app-quick-add-bar>
 
 <app-bottom-sheet [open]="sheetOpen()" (closed)="sheetOpen.set(false)">
   <h2 class="sheet-title">Adicionar em…</h2>
   @for (l of store.activeLists(); track l.id) {
-    <button type="button" class="sheet-option" (click)="pickTarget(l)">
-      <span aria-hidden="true">{{ typeIcon(l) }}</span> {{ l.name }}
-    </button>
+    <button type="button" class="sheet-option" (click)="pickTarget(l)">{{ l.name }}</button>
   } @empty {
     <p class="empty">Nenhuma lista ativa. Vou criar “Compras” quando você adicionar algo.</p>
   }

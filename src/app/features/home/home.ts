@@ -39,28 +39,52 @@ export class Home {
 
   protected readonly targetLabel = computed(() => {
     const chosen = this.override();
-    if (chosen) return `→ ${chosen.name}`;
+    if (chosen) return `destino: ${chosen.name} ▾`;
     const list = this.store.quickAddTarget(pickSubmission(this.text(), this.suggestions()));
-    return list ? `→ ${list.name}` : '→ Compras (nova)';
+    return list ? `destino: ${list.name} ▾` : 'destino: Compras (nova) ▾';
   });
 
   protected readonly showReminder = computed(
     () => this.store.showBackupReminder() && !this.store.backupReminderDismissed(),
   );
 
-  protected readonly groups = computed(() =>
-    LIST_TYPES.map(t => ({ ...t, lists: this.store.activeLists().filter(l => l.type === t.id) }))
-      .filter(g => g.lists.length),
+  /** Lists ordered with the most recently used first; the head is the quick-add default and the headline subject. */
+  protected readonly lists = computed(() =>
+    [...this.store.activeLists()].sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt)),
   );
 
-  protected progress(list: ShoppingList): string {
-    const items = this.store.itemsFor(list.id)();
-    return `${items.filter(i => i.checked).length}/${items.length}`;
-  }
+  protected readonly dateLine = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric',
+  }).format(new Date()).replace(/[.,]/g, '').toUpperCase();
 
-  protected typeIcon(list: ShoppingList): string {
-    return LIST_TYPES.find(t => t.id === list.type)?.icon ?? '';
-  }
+  protected readonly headline = computed(() => {
+    const list = this.lists()[0];
+    if (!list) return 'Nenhuma lista aberta';
+    const items = this.store.itemsFor(list.id)();
+    const left = items.filter(i => !i.checked).length;
+    if (items.length > 0 && left === 0) return `Tudo no carrinho em ${list.name}`;
+    return left === 1 ? `Falta 1 item na ${list.name}` : `Faltam ${left} itens na ${list.name}`;
+  });
+
+  /** Where chips add to: the sheet override, otherwise the most recent list. */
+  protected readonly chipTarget = computed(() => this.override() ?? this.lists()[0] ?? null);
+
+  protected readonly chips = computed(() => {
+    const t = this.chipTarget();
+    return t ? this.store.suggestionsFor(t.id).slice(0, 3).map(s => s.name) : [];
+  });
+
+  protected readonly rows = computed(() =>
+    this.lists().map(list => {
+      const items = this.store.itemsFor(list.id)();
+      return {
+        list,
+        done: items.filter(i => i.checked).length,
+        total: items.length,
+        meta: `${LIST_TYPES.find(t => t.id === list.type)?.label ?? ''}${this.occasion(list)}`,
+      };
+    }),
+  );
 
   protected occasion(list: ShoppingList): string {
     if (!list.occasionDate) return '';
@@ -75,8 +99,8 @@ export class Home {
     this.sheetOpen.set(false);
   }
 
-  protected async add(name: string): Promise<void> {
-    const targetId = this.override()?.id;
+  protected async add(name: string, listId?: string): Promise<void> {
+    const targetId = listId ?? this.override()?.id;
     this.overrideId.set(null);
     let out;
     try {

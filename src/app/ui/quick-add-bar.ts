@@ -18,6 +18,7 @@ import { pickSubmission } from './autocomplete';
         }
       </ul>
     }
+    <ng-content select="[chips]" />
     <div class="bar">
       <input #field type="text" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" spellcheck="false"
         [placeholder]="placeholder()" [value]="text()" aria-label="Item a adicionar"
