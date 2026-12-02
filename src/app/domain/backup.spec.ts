@@ -155,4 +155,35 @@ describe('backup', () => {
       expect(parse(withCatalog({})).ok).toBe(true);
     });
   });
+
+  describe('strict list, item and settings validation (invalid values are rejected, never defaulted)', () => {
+    const mut = (fn: (o: any) => void) => { const o = valid(); fn(o); return o; };
+    it.each([
+      ['list status unknown', (o: any) => { o.lists[0].status = 'archived'; }],
+      ['list status missing', (o: any) => { delete o.lists[0].status; }],
+      ['list type unknown', (o: any) => { o.lists[0].type = 'pet'; }],
+      ['list createdAt not a string', (o: any) => { o.lists[0].createdAt = 1; }],
+      ['list updatedAt missing', (o: any) => { delete o.lists[0].updatedAt; }],
+      ['list lastUsedAt not a string', (o: any) => { o.lists[0].lastUsedAt = null; }],
+      ['item section unknown', (o: any) => { o.lists[0].items[0].section = 'bazar'; }],
+      ['item checked not a boolean', (o: any) => { o.lists[0].items[0].checked = 'yes'; }],
+      ['item order not finite', (o: any) => { o.lists[0].items[0].order = Infinity; }],
+      ['item order a string', (o: any) => { o.lists[0].items[0].order = '1'; }],
+      ['item normalizedName missing', (o: any) => { delete o.lists[0].items[0].normalizedName; }],
+      ['settings completedCounts missing', (o: any) => { delete o.settings.completedCounts; }],
+      ['settings completedCounts an array', (o: any) => { o.settings.completedCounts = []; }],
+      ['settings seeded not a boolean', (o: any) => { o.settings.seeded = 1; }],
+      ['settings installHintDismissed missing', (o: any) => { delete o.settings.installHintDismissed; }],
+    ])('rejects %s', (_label, fn) => {
+      expect(parse(mut(fn))).toEqual({ ok: false, error: INVALID });
+    });
+    it('accepts completed lists and every list type / section id', () => {
+      const o = valid();
+      o.lists[0].status = 'completed';
+      o.lists[1].type = 'outro';
+      o.lists[0].items[0].section = 'pet';
+      o.lists[0].items[0].checked = true;
+      expect(parse(o).ok).toBe(true);
+    });
+  });
 });

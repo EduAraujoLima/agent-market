@@ -1,4 +1,4 @@
-import { CatalogEntry, ListItem, Settings, ShoppingList, Template } from './model';
+import { CatalogEntry, LIST_TYPES, ListItem, SECTIONS, Settings, ShoppingList, Template } from './model';
 
 export const BACKUP_FORMAT_VERSION = 1;
 
@@ -57,6 +57,24 @@ const hasValidCatalogEntry = (c: unknown): boolean =>
   hasIdAndName(c) && typeof c['section'] === 'string' && Array.isArray(c['dismissedFor']) &&
   isObject(c['purchaseCounts']);
 
+const isString = (v: unknown): v is string => typeof v === 'string';
+const LIST_TYPE_IDS: readonly string[] = LIST_TYPES.map(t => t.id);
+const SECTION_IDS: readonly string[] = SECTIONS.map(s => s.id);
+
+/** Strict: anything not exactly what the app writes is rejected rather than defaulted. */
+const hasValidListFields = (l: Record<string, unknown>): boolean =>
+  (l['status'] === 'active' || l['status'] === 'completed') &&
+  LIST_TYPE_IDS.includes(l['type'] as string) &&
+  isString(l['createdAt']) && isString(l['updatedAt']) && isString(l['lastUsedAt']);
+
+const hasValidItemFields = (i: Record<string, unknown>): boolean =>
+  SECTION_IDS.includes(i['section'] as string) && typeof i['checked'] === 'boolean' &&
+  typeof i['order'] === 'number' && Number.isFinite(i['order']) && isString(i['normalizedName']);
+
+const hasValidSettings = (s: Record<string, unknown>): boolean =>
+  s['id'] === 'settings' && isString(s['firstUseAt']) && typeof s['seeded'] === 'boolean' &&
+  typeof s['installHintDismissed'] === 'boolean' && isObject(s['completedCounts']);
+
 const invalid = (): ParseResult => ({ ok: false, error: ERR_INVALID });
 
 export function parseBackup(text: string): ParseResult {
@@ -74,17 +92,17 @@ export function parseBackup(text: string): ParseResult {
 
   const { lists: rawLists, templates, catalog, settings } = raw;
   if (!Array.isArray(rawLists) || !Array.isArray(templates) || !Array.isArray(catalog)) return invalid();
-  if (!isObject(settings) || settings['id'] !== 'settings' || typeof settings['firstUseAt'] !== 'string') return invalid();
+  if (!isObject(settings) || !hasValidSettings(settings)) return invalid();
   if (!templates.every(hasValidTemplate)) return invalid();
   if (!catalog.every(hasValidCatalogEntry)) return invalid();
 
   const lists: ShoppingList[] = [];
   const items: ListItem[] = [];
   for (const entry of rawLists) {
-    if (!hasIdAndName(entry) || !Array.isArray(entry['items'])) return invalid();
+    if (!hasIdAndName(entry) || !Array.isArray(entry['items']) || !hasValidListFields(entry)) return invalid();
     const { items: embedded, ...list } = entry;
     for (const it of embedded as unknown[]) {
-      if (!hasIdAndName(it) || it['listId'] !== list['id']) return invalid();
+      if (!hasIdAndName(it) || it['listId'] !== list['id'] || !hasValidItemFields(it)) return invalid();
       items.push(it as unknown as ListItem);
     }
     lists.push(list as unknown as ShoppingList);
