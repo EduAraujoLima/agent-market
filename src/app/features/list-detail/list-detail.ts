@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -36,6 +36,7 @@ export class ListDetail {
   private readonly shareSvc = inject(ShareService);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
+  private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
   private readonly addBar = viewChild(QuickAddBar);
   private busy = false;
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -78,6 +79,16 @@ export class ListDetail {
   );
 
   constructor() {
+    // Publish the footer's height as --bar-h so the toast stacks above it (same contract as QuickAddBar).
+    effect(onCleanup => {
+      const foot = this.foot()?.nativeElement;
+      if (!foot || typeof ResizeObserver === 'undefined') return;
+      const root = document.documentElement;
+      const ro = new ResizeObserver(() => root.style.setProperty(
+        '--bar-h', `${Math.round(window.innerHeight - foot.getBoundingClientRect().top)}px`));
+      ro.observe(foot);
+      onCleanup(() => { ro.disconnect(); root.style.removeProperty('--bar-h'); });
+    });
     effect(() => {
       if (this.id() && !this.list()) void this.router.navigateByUrl('/');
     });

@@ -23,8 +23,6 @@ const SPRING = 'transform .18s ease-out';
     '[style.overflow]': "'hidden'",
     '(pointerdown)': 'down($event)',
     '(pointermove)': 'move($event)',
-    '(pointerup)': 'up($event)',
-    '(pointercancel)': 'cancel()',
   },
 })
 export class SwipeToggleDirective {
@@ -33,7 +31,7 @@ export class SwipeToggleDirective {
   readonly swiped = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly bg = this.createUnderlay();
+  private readonly stamp = this.createUnderlay();
   private pointerId: number | null = null;
   private startX = 0;
   private startY = 0;
@@ -43,7 +41,11 @@ export class SwipeToggleDirective {
   private suppressTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    effect(() => { this.bg.textContent = this.swipeLabel(); });
+    effect(() => { this.stamp.textContent = this.swipeLabel(); });
+    // Release/cancel are listened for on window while a press is tracked: a mouse released outside the row
+    // never reaches the host, which used to leave the gesture stuck.
+    window.addEventListener('pointerup', this.onUp);
+    window.addEventListener('pointercancel', this.onCancel);
     const onClick = (e: Event) => {
       if (!this.suppress) return;
       this.suppress = false;
@@ -53,19 +55,22 @@ export class SwipeToggleDirective {
     this.host.addEventListener('click', onClick, true);
     inject(DestroyRef).onDestroy(() => {
       this.host.removeEventListener('click', onClick, true);
+      window.removeEventListener('pointerup', this.onUp);
+      window.removeEventListener('pointercancel', this.onCancel);
       clearTimeout(this.suppressTimer);
     });
   }
 
+  /** Underlay + stamp; styled by the global `.swipe-bg` / `.swipe-stamp` rules in _primitives.scss. Returns the stamp. */
   private createUnderlay(): HTMLElement {
     const bg = document.createElement('div');
     bg.className = 'swipe-bg';
     bg.setAttribute('aria-hidden', 'true');
-    bg.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;padding-left:14px;'
-      + 'background:var(--accent-tint);color:var(--accent);font:700 15px var(--font-display);'
-      + 'text-transform:uppercase;letter-spacing:.02em;pointer-events:none;';
+    const stamp = document.createElement('span');
+    stamp.className = 'swipe-stamp';
+    bg.append(stamp);
     this.host.prepend(bg);
-    return bg;
+    return stamp;
   }
 
   private content(): HTMLElement | null {
@@ -73,7 +78,8 @@ export class SwipeToggleDirective {
   }
 
   protected down(e: PointerEvent): void {
-    if (this.swipeDisabled() || this.pointerId !== null || e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (this.swipeDisabled() || e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (this.pointerId !== null && e.pointerType !== 'mouse') return; // second finger
     clearTimeout(this.suppressTimer);
     this.suppress = false;
     this.pointerId = e.pointerId;
@@ -85,6 +91,10 @@ export class SwipeToggleDirective {
 
   protected move(e: PointerEvent): void {
     if (e.pointerId !== this.pointerId) return;
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) { // button released somewhere we did not see
+      this.finish(false);
+      return;
+    }
     const dx = e.clientX - this.startX;
     const dy = e.clientY - this.startY;
     if (!this.active) {
@@ -100,28 +110,30 @@ export class SwipeToggleDirective {
     const c = this.content();
     if (c) {
       c.style.transition = 'none';
+      c.classList.add('is-dragging');
       c.style.transform = this.dx ? `translateX(${this.dx}px)` : '';
     }
   }
 
-  protected up(e: PointerEvent): void {
+  private readonly onUp = (e: PointerEvent): void => {
     if (e.pointerId !== this.pointerId) return;
     const commit = this.active && this.dx >= THRESHOLD * this.host.getBoundingClientRect().width;
-    this.finish();
+    this.finish(true);
     if (commit) this.swiped.emit();
-  }
+  };
 
-  protected cancel(): void {
-    if (this.pointerId !== null) this.finish();
-  }
+  private readonly onCancel = (e: PointerEvent): void => {
+    if (e.pointerId === this.pointerId) this.finish(false);
+  };
 
-  private finish(): void {
-    const wasActive = this.active;
-    if (wasActive) {
+  /** `suppressClick`: arm the swallow of the click that follows a real pointerup (a cancel produces no click). */
+  private finish(suppressClick: boolean): void {
+    if (this.active) {
       try { if (this.pointerId !== null) this.host.releasePointerCapture?.(this.pointerId); } catch { /* not captured */ }
-      // The click that follows pointerup would toggle the row too; swallow it.
-      this.suppress = true;
-      this.suppressTimer = setTimeout(() => (this.suppress = false), SUPPRESS_MS);
+      if (suppressClick) {
+        this.suppress = true;
+        this.suppressTimer = setTimeout(() => (this.suppress = false), SUPPRESS_MS);
+      }
     }
     this.pointerId = null;
     this.active = false;
@@ -131,6 +143,7 @@ export class SwipeToggleDirective {
       const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
       c.style.transition = reduce ? 'none' : SPRING;
       c.style.transform = '';
+      c.classList.remove('is-dragging');
     }
   }
 }

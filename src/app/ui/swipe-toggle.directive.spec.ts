@@ -18,6 +18,10 @@ class Host {
   readonly tapped = vi.fn();
 }
 
+function mouse(type: string, x: number, buttons: number): Event {
+  return Object.assign(new MouseEvent(type, { clientX: x, clientY: 100, bubbles: true, buttons, button: 0 }), { pointerId: 1, pointerType: 'mouse', isPrimary: true });
+}
+
 const WIDTH = 300;
 const THRESHOLD = 0.35 * WIDTH; // 105px
 
@@ -55,7 +59,7 @@ describe('SwipeToggleDirective', () => {
   it('sets touch-action: pan-y and creates the underlay with the default label', () => {
     expect(host.style.touchAction).toBe('pan-y');
     const bg = host.querySelector('.swipe-bg')!;
-    expect(bg.textContent!.trim()).toBe('NO CARRINHO');
+    expect(bg.querySelector('.swipe-stamp')!.textContent!.trim()).toBe('NO CARRINHO');
     expect(bg.getAttribute('aria-hidden')).toBe('true');
   });
 
@@ -124,6 +128,43 @@ describe('SwipeToggleDirective', () => {
     expect(cmp.tapped).not.toHaveBeenCalled();
     host.querySelector<HTMLElement>('.tap')!.click();
     expect(cmp.tapped).toHaveBeenCalledTimes(1);
+  });
+
+  it('a mouse released outside the row does not leave the gesture stuck', () => {
+    host.dispatchEvent(mouse('pointerdown', 50, 1));
+    host.dispatchEvent(mouse('pointermove', 55, 1));
+    // released outside: the host never sees pointerup; later hover moves have no button held
+    host.dispatchEvent(mouse('pointermove', 50 + THRESHOLD + 40, 0));
+    expect(content.style.transform).toBe('');
+    host.dispatchEvent(mouse('pointerup', 50 + THRESHOLD + 40, 0));
+    expect(cmp.swiped).not.toHaveBeenCalled();
+    host.dispatchEvent(mouse('pointerdown', 50, 1));
+    host.dispatchEvent(mouse('pointermove', 50 + THRESHOLD + 10, 1));
+    host.dispatchEvent(mouse('pointerup', 50 + THRESHOLD + 10, 0));
+    expect(cmp.swiped).toHaveBeenCalledTimes(1);
+  });
+
+  it('a release on window (outside the host) ends the press', () => {
+    fire('pointerdown', 50, 100);
+    window.dispatchEvent(ptr('pointerup', 50, 100));
+    fire('pointermove', 50 + THRESHOLD + 40, 100);
+    expect(content.style.transform).toBe('');
+  });
+
+  it('does not arm click suppression on pointercancel', () => {
+    fire('pointerdown', 50, 100);
+    fire('pointermove', 50 + 40, 100);
+    fire('pointercancel', 90, 100);
+    host.querySelector<HTMLElement>('.tap')!.click();
+    expect(cmp.tapped).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the content while dragging (shadow) and clears it after', () => {
+    fire('pointerdown', 50, 100);
+    fire('pointermove', 90, 100);
+    expect(content.classList.contains('is-dragging')).toBe(true);
+    fire('pointerup', 90, 100);
+    expect(content.classList.contains('is-dragging')).toBe(false);
   });
 
   it('also suppresses the click after a drag that sprang back', () => {

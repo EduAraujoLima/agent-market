@@ -35,7 +35,7 @@
       </div>
     </div>
 
-    <footer class="foot">
+    <footer class="foot" #foot>
       @if (!readonly()) {
         @if (addOpen()) {
           <app-quick-add-bar inline placeholder="adicionar item…" [targetLabel]="null" [suggestions]="quickSuggestions()"
