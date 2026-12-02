@@ -34,25 +34,27 @@ describe('ShoppingStore', () => {
     expect(store.quickAddTarget('Arroz')).toBeNull();
     const { result, list } = await store.quickAdd('Arroz');
     expect(result.kind).toBe('added');
-    expect(list.name).toBe('Compras');
-    expect(list.type).toBe('mercado');
-    expect(store.itemsFor(list.id)().map(i => i.name)).toEqual(['Arroz']);
+    expect(list!.name).toBe('Compras');
+    expect(list!.type).toBe('mercado');
+    expect(store.itemsFor(list!.id)().map(i => i.name)).toEqual(['Arroz']);
     expect(store.activeLists().length).toBe(1);
   });
 
   it('quickAdd Dipirona lands in the active Farmácia list', async () => {
-    await store.createList({ name: 'Compras', type: 'mercado' });
     const farm = await store.createList({ name: 'Farmácia', type: 'farmacia' });
+    const compras = await store.createList({ name: 'Compras', type: 'mercado' });
+    await store.renameList(compras.id, 'Compras'); // most recently used
     const { list } = await store.quickAdd('Dipirona');
-    expect(list.id).toBe(farm.id);
+    expect(list!.id).toBe(farm.id);
     expect(store.quickAddTarget('Dipirona')?.id).toBe(farm.id);
   });
 
   it('overriding the target to a casa list sets preferredType=casa', async () => {
-    await store.createList({ name: 'Compras', type: 'mercado' });
     const casa = await store.createList({ name: 'Casa', type: 'casa' });
-    await store.quickAdd('Lâmpada', casa.id);
-    expect(store.catalog().get('lampada')?.preferredType).toBe('casa');
+    await store.createList({ name: 'Compras', type: 'mercado' }); // newer, resolved target
+    expect(store.quickAddTarget('Arroz')?.type).toBe('mercado');
+    await store.quickAdd('Arroz', casa.id);
+    expect(store.catalog().get('arroz')?.preferredType).toBe('casa');
   });
 
   it('completeList move: new active list, counts and catalog updated', async () => {
@@ -170,5 +172,37 @@ describe('ShoppingStore', () => {
     if (!parsed.ok) throw new Error('parse');
     await store.importBackup(parsed);
     expect(store.lists().map(l => l.name)).toEqual(['Importada']);
+  });
+
+  it('quickAdd with a blank name ignores and creates no list', async () => {
+    const r = await store.quickAdd('   ');
+    expect(r).toEqual({ result: { kind: 'ignored' }, list: null });
+    expect(store.lists().length).toBe(0);
+  });
+
+  it('renaming a catalog entry onto an existing one merges them', async () => {
+    const l = await store.createList({ name: 'L', type: 'mercado' });
+    await store.addItem(l.id, { name: 'Arros' });
+    await store.addItem(l.id, { name: 'Arroz' });
+    await store.completeList(l.id, 'keep');
+    const l2 = await store.createList({ name: 'L2', type: 'mercado' });
+    await store.addItem(l2.id, { name: 'Arroz' });
+    await store.toggleItem(store.itemsFor(l2.id)()[0].id);
+    await store.completeList(l2.id, 'keep');
+    await store.dismiss(l2.id, { name: 'Arros', section: 'mercearia', reason: 'basic' });
+    await store.renameCatalogEntry('arros', 'Arroz');
+    const e = store.catalog().get('arroz')!;
+    expect(store.catalog().has('arros')).toBe(false);
+    expect(e.name).toBe('Arroz');
+    expect(e.purchaseCounts.mercado).toBe(1);
+    expect(e.dismissedFor).toContain('mercado');
+    expect(e.lastPurchasedAt).toBeTruthy();
+  });
+
+  it('completeList on a completed list is a no-op', async () => {
+    const l = await store.createList({ name: 'L', type: 'mercado' });
+    await store.completeList(l.id, 'keep');
+    expect(await store.completeList(l.id, 'move')).toEqual({});
+    expect(store.settings().completedCounts.mercado).toBe(1);
   });
 });

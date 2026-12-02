@@ -38,16 +38,15 @@ export class ShoppingStore {
   );
 
   async init(): Promise<void> {
-    const existing = await this.repo.getSettings();
-    if (!existing?.seeded) {
+    await this.repo.transaction(async () => {
+      const existing = await this.repo.getSettings();
+      if (existing?.seeded) return;
       const now = this.now();
-      await this.repo.transaction(async () => {
-        await this.repo.putSettings({
-          ...EMPTY_SETTINGS, ...existing, firstUseAt: existing?.firstUseAt ?? now, seeded: true, updatedAt: now,
-        });
-        for (const t of buildFactoryTemplates(now)) await this.repo.putTemplate(this.cloneTemplate(t));
+      await this.repo.putSettings({
+        ...EMPTY_SETTINGS, ...existing, firstUseAt: existing?.firstUseAt ?? now, seeded: true, updatedAt: now,
       });
-    }
+      for (const t of buildFactoryTemplates(now)) await this.repo.putTemplate(this.cloneTemplate(t));
+    });
     await this.reload();
     this.loaded.set(true);
   }
@@ -66,7 +65,8 @@ export class ShoppingStore {
     return 'list' in t ? t.list : null;
   }
 
-  async quickAdd(name: string, targetListId?: string): Promise<{ result: AddItemResult; list: ShoppingList }> {
+  async quickAdd(name: string, targetListId?: string): Promise<{ result: AddItemResult; list: ShoppingList | null }> {
+    if (!name.trim()) return { result: { kind: 'ignored' }, list: null };
     const out = await this.repo.transaction(async () => {
       const list = (targetListId ? this.listsSig().find(l => l.id === targetListId) : undefined)
         ?? this.quickAddTarget(name)
@@ -156,18 +156,19 @@ export class ShoppingStore {
   }
 
   async completeList(id: string, unchecked: 'move' | 'keep' | 'discard'): Promise<{ movedToListId?: string }> {
-    const list = this.requireList(id);
     const now = this.now();
-    const items = this.itemsFor(id)();
-    const open = items.filter(i => !i.checked);
     const movedToListId = await this.repo.transaction(async () => {
+      const list = await this.repo.getList(id);
+      if (!list || list.status !== 'active') return undefined;
+      const items = (await this.repo.getItems(id)).sort((a, b) => a.order - b.order);
+      const open = items.filter(i => !i.checked);
       await this.repo.putList({ ...list, status: 'completed', completedAt: now, updatedAt: now, lastUsedAt: now });
-      const s = this.settingsSig();
+      const s = (await this.repo.getSettings()) ?? this.settingsSig();
       await this.repo.putSettings({
         ...s, updatedAt: now,
         completedCounts: { ...s.completedCounts, [list.type]: (s.completedCounts[list.type] ?? 0) + 1 },
       });
-      await this.repo.putCatalog(learnFromCompletion(this.catalogSig(), items.filter(i => i.checked), list.type, now));
+      await this.repo.putCatalog(learnFromCompletion(await this.catalogMap(), items.filter(i => i.checked), list.type, now));
       if (!open.length || unchecked === 'keep') return undefined;
       await this.repo.deleteItems(open.map(i => i.id));
       if (unchecked === 'discard') return undefined;
@@ -218,15 +219,32 @@ export class ShoppingStore {
     await this.reload();
   }
 
-  /** The catalog id is the normalized name, so renaming re-keys the entry. */
+  /** The catalog id is the normalized name, so renaming re-keys (and merges into) the entry. */
   async renameCatalogEntry(id: string, name: string): Promise<void> {
-    const e = this.catalogSig().get(id);
     const trimmed = name.trim();
-    if (!e || !trimmed) return;
+    if (!trimmed) return;
     const newId = normalizeName(trimmed);
     await this.repo.transaction(async () => {
+      const cat = await this.catalogMap();
+      const e = cat.get(id);
+      if (!e) return;
+      const target = newId !== id ? cat.get(newId) : undefined;
+      const now = this.now();
+      let merged: CatalogEntry = { ...e, id: newId, name: trimmed, updatedAt: now };
+      if (target) {
+        const counts: CatalogEntry['purchaseCounts'] = { ...target.purchaseCounts };
+        for (const [t, c] of Object.entries(e.purchaseCounts) as [ListType, number][]) {
+          counts[t] = (counts[t] ?? 0) + c;
+        }
+        const last = [e.lastPurchasedAt, target.lastPurchasedAt].filter((x): x is string => !!x).sort().pop();
+        merged = {
+          ...target, name: trimmed, purchaseCounts: counts, section: target.section,
+          dismissedFor: [...new Set([...target.dismissedFor, ...e.dismissedFor])],
+          ...(last ? { lastPurchasedAt: last } : {}), updatedAt: now,
+        };
+      }
       if (newId !== id) await this.repo.deleteCatalogEntry(id);
-      await this.repo.putCatalog([{ ...e, id: newId, name: trimmed, updatedAt: this.now() }]);
+      await this.repo.putCatalog([merged]);
     });
     await this.reload();
   }
@@ -275,6 +293,10 @@ export class ShoppingStore {
     this.settingsSig.set(settings ?? EMPTY_SETTINGS);
   }
 
+  private async catalogMap(): Promise<Map<string, CatalogEntry>> {
+    return new Map((await this.repo.getCatalog()).map(c => [c.id, c]));
+  }
+
   private now(): string {
     return new Date().toISOString();
   }
@@ -321,13 +343,14 @@ export class ShoppingStore {
   ): Promise<AddItemResult> {
     const now = this.now();
     const existing = await this.repo.getItems(list.id);
-    const res = addItemToList(input, list, existing, this.catalogSig(), now, () => crypto.randomUUID());
+    const cat = await this.catalogMap();
+    const res = addItemToList(input, list, existing, cat, now, () => crypto.randomUUID());
     if (res.kind === 'ignored') return res;
     if (res.kind === 'added') {
       const note = input.note?.trim();
       const item = note ? { ...res.item, note } : res.item;
       await this.repo.putItems([item]);
-      await this.repo.putCatalog([learnFromAdd(this.catalogSig(), item, list.type, now)]);
+      await this.repo.putCatalog([learnFromAdd(cat, item, list.type, now)]);
       res.item = item;
     }
     const l = await this.repo.getList(list.id);
