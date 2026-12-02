@@ -9,4 +9,5 @@
 /manifest.webmanifest
   Cache-Control: no-cache
 /ngsw-worker.js
+  ! Cache-Control
   Cache-Control: no-cache

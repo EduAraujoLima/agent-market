@@ -1,7 +1,7 @@
 :host { display: block; }
 
+.banners { position: sticky; top: 0; z-index: 40; }
 .banner {
-  position: sticky; top: 0; z-index: 40;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
   padding: var(--space-2) var(--space-4); padding-top: calc(var(--space-2) + env(safe-area-inset-top));
   background: var(--accent); color: var(--accent-fg); font-size: .95rem;
@@ -16,3 +16,4 @@
   position: fixed; inset: 0; display: grid; place-items: center; padding: var(--space-5);
   background: var(--bg); color: var(--text); text-align: center; font-size: 1.1rem;
 }
+.banner + .banner { padding-top: var(--space-2); }

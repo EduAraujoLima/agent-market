@@ -26,6 +26,8 @@ O teste e2e serve o build com `npx serve` na porta 4300, adiciona itens, fica of
 
 `public/_redirects` envia qualquer rota para `/index.html` (SPA) e `public/_headers` mantém `index.html`, `ngsw.json`, `ngsw-worker.js` e `manifest.webmanifest` sem cache, para que atualizações cheguem; JS e CSS têm hash e cache longo.
 
+Verificar após o deploy: `curl -I https://<seu-site>/ngsw-worker.js` deve mostrar `Cache-Control: no-cache`.
+
 ## Instalar no iPhone
 
 1. Abra o endereço do app no **Safari**.

@@ -15,7 +15,7 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } } }],
   webServer: {
-    command: 'npx -y serve -s dist/lista-mercado/browser -l 4300',
+    command: 'npx serve -s dist/lista-mercado/browser -l 4300',
     url: 'http://localhost:4300',
     reuseExistingServer: false,
   },

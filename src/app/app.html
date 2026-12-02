@@ -3,6 +3,8 @@
     <p>Não foi possível abrir os dados do app. Se estiver em uma aba privada, abra em uma aba normal.</p>
   </main>
 } @else {
+  @if (pwa.updateAvailable() || pwa.showInstallHint()) {
+    <div class="banners">
   @if (pwa.updateAvailable()) {
     <div class="banner" role="status">
       <span>Nova versão disponível — atualizar</span>
@@ -13,6 +15,8 @@
     <div class="banner" role="status">
       <span>Para instalar: toque em Compartilhar e depois em "Adicionar à Tela de Início"</span>
       <button type="button" (click)="pwa.dismissInstallHint()">Entendi</button>
+    </div>
+  }
     </div>
   }
   <router-outlet />
