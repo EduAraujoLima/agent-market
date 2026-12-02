@@ -47,10 +47,21 @@ describe('learnFromCompletion', () => {
     expect(a.lastPurchasedAt).toBe(now);
     expect(l).toMatchObject({ section: 'frios', purchaseCounts: { mercado: 1 }, lastPurchasedAt: now });
   });
-  it('counts repeated names cumulatively', () => {
+  it('counts a repeated name once per call', () => {
     const out = learnFromCompletion(new Map(), [item('Leite', 'leite'), item('leite', 'leite')], 'mercado', now);
     expect(out).toHaveLength(1);
-    expect(out[0].purchaseCounts.mercado).toBe(2);
+    expect(out[0].purchaseCounts.mercado).toBe(1);
+  });
+  it('existing count 3 + duplicated pair -> 4', () => {
+    const cat = new Map([['acucar', entry()]]);
+    const out = learnFromCompletion(cat, [item('Açúcar', 'acucar'), item('acucar', 'acucar')], 'mercado', now);
+    expect(out[0].purchaseCounts.mercado).toBe(4);
+  });
+  it('preserves other types counts and dismissedFor', () => {
+    const cat = new Map([['acucar', entry({ purchaseCounts: { farmacia: 2 }, dismissedFor: ['casa'] })]]);
+    const out = learnFromCompletion(cat, [item('Açúcar', 'acucar')], 'mercado', now);
+    expect(out[0].purchaseCounts).toEqual({ farmacia: 2, mercado: 1 });
+    expect(out[0].dismissedFor).toEqual(['casa']);
   });
 });
 

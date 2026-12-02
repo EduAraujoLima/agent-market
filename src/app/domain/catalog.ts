@@ -40,7 +40,8 @@ export function learnFromCompletion(
 ): CatalogEntry[] {
   const out = new Map<string, CatalogEntry>();
   for (const item of checked) {
-    const prev = out.get(item.normalizedName) ?? catalog.get(item.normalizedName);
+    if (out.has(item.normalizedName)) continue; // one count per list per distinct name
+    const prev = catalog.get(item.normalizedName);
     out.set(item.normalizedName, {
       dismissedFor: [],
       ...prev,

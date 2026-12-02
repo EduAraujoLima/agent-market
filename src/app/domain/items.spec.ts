@@ -46,4 +46,11 @@ describe('addItemToList', () => {
     const r = addItemToList({ name: 'Detergente', section: 'pet' }, list, [], empty, now, newId);
     expect(r.kind === 'added' && r.item.section).toBe('pet');
   });
+  it('uses catalog section when learned', () => {
+    const cat = new Map<string, CatalogEntry>([['detergente', {
+      id: 'detergente', name: 'Detergente', section: 'pet', purchaseCounts: {}, dismissedFor: [], updatedAt: 't',
+    }]]);
+    const r = addItemToList({ name: 'Detergente' }, list, [], cat, now, newId);
+    expect(r.kind === 'added' && r.item.section).toBe('pet');
+  });
 });
