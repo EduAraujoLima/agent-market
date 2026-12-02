@@ -9,50 +9,59 @@ import { ShoppingStore } from '../../state/shopping-store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
-      <header class="top">
-        <a class="back" routerLink="/" aria-label="Voltar">←</a>
+      <header class="page-head">
+        <div class="top">
+          <a class="back-link" routerLink="/" aria-label="Voltar">←</a>
+          <p class="meta">{{ store.templates().length === 1 ? '1 modelo' : store.templates().length + ' modelos' }}</p>
+        </div>
         <h1>Modelos</h1>
       </header>
-      @for (t of store.templates(); track t.id) {
-        <div class="tpl-row">
-          <button type="button" class="open" (click)="open(t.id)">
-            <span class="icon" aria-hidden="true">{{ icon(t.type) }}</span>
-            <span class="text">
-              <span class="name">{{ t.name }}</span>
-              <span class="count">{{ t.items.length === 1 ? '1 item' : t.items.length + ' itens' }}</span>
-            </span>
-          </button>
-          <button type="button" class="use" (click)="use(t.id)">Usar</button>
+      @if (store.templates().length) {
+        <div class="receipt">
+          <div class="rows">
+            @for (t of store.templates(); track t.id) {
+              <div class="tpl-row">
+                <button type="button" class="open" (click)="open(t.id)">
+                  <span class="line">
+                    <span class="name">{{ t.name }}</span>
+                    <span class="leader" aria-hidden="true"></span>
+                    <span class="count">{{ t.items.length }}</span>
+                  </span>
+                  <span class="meta">{{ typeLabel(t.type) }} · {{ t.items.length === 1 ? '1 item' : t.items.length + ' itens' }}</span>
+                </button>
+                <button type="button" class="btn btn-primary use" (click)="use(t.id)">Usar</button>
+              </div>
+            }
+          </div>
         </div>
-      } @empty {
+      } @else {
         <p class="empty">Nenhum modelo. Salve uma lista como modelo pelo menu ⋯ dela.</p>
       }
     </main>
   `,
   styles: `
     :host { display: block; }
-    main { padding: var(--space-3) var(--space-4) var(--space-6); max-width: 640px; margin: 0 auto; }
-    .top { display: flex; align-items: center; gap: var(--space-2); min-height: 56px; }
-    h1 { margin: 0; font-size: 1.3rem; font-weight: 700; }
-    .back { display: grid; place-items: center; width: 44px; height: 44px; color: var(--text); font-size: 1.5rem; text-decoration: none; }
-    .tpl-row { display: flex; align-items: center; gap: var(--space-2); min-height: 64px; border-bottom: 1px solid var(--border); }
-    .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 0;
-      border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-    .icon { font-size: 1.4rem; }
-    .text { display: flex; flex-direction: column; min-width: 0; }
-    .name { font-weight: 600; overflow-wrap: anywhere; }
-    .count { font-size: .85rem; color: var(--text-muted); }
-    .use { min-width: 64px; min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-lg);
-      background: var(--accent); color: var(--accent-fg); font: inherit; font-weight: 600; cursor: pointer; }
-    .empty { color: var(--text-muted); padding: var(--space-5) 0; }
+    main { padding: var(--space-3) var(--space-3) var(--space-6); max-width: 640px; margin: 0 auto; }
+    .rows { padding: 4px 0 6px; display: flex; flex-direction: column; }
+    .tpl-row { display: flex; align-items: center; gap: var(--space-2); min-height: 64px; padding: 6px 12px 6px 16px; }
+    .tpl-row + .tpl-row { border-top: 2px dashed var(--rule-soft); }
+    .open { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 56px;
+      padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+    .open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .line { display: flex; align-items: baseline; gap: 6px; font: 600 18px/1.25 var(--font-mono); text-transform: uppercase; }
+    .line .name { overflow-wrap: anywhere; }
+    .line .leader { transform: translateY(-4px); align-self: auto; }
+    .count { font-variant-numeric: tabular-nums; }
+    .use { min-height: 48px; min-width: 72px; font-size: 16px; }
+    .empty { color: var(--muted); line-height: 1.5; padding: var(--space-4); }
   `,
 })
 export class Templates {
   protected readonly store = inject(ShoppingStore);
   private readonly router = inject(Router);
 
-  protected icon(type: string): string {
-    return LIST_TYPES.find(t => t.id === type)?.icon ?? '📝';
+  protected typeLabel(type: string): string {
+    return LIST_TYPES.find(t => t.id === type)?.label ?? 'Lista';
   }
   protected open(id: string): void {
     void this.router.navigateByUrl(`/modelos/${id}`);

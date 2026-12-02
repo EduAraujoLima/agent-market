@@ -73,7 +73,7 @@ describe('NewList', () => {
   it('offers the type chips with Mercado selected by default', async () => {
     await mountPlain();
     const labels = [...el().querySelectorAll('.type-chip')].map(c => c.textContent!.trim());
-    expect(labels).toEqual(['🛒 Mercado', '💊 Farmácia', '🥬 Feira/Hortifrúti', '🏠 Casa/Utilidades', '📝 Outro']);
+    expect(labels).toEqual(['Mercado', 'Farmácia', 'Feira/Hortifrúti', 'Casa/Utilidades', 'Outro']);
     expect(chip('Mercado').getAttribute('aria-pressed')).toBe('true');
   });
 

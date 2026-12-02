@@ -11,23 +11,29 @@ import { ToastService } from '../../ui/toast.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
-      <header class="top">
-        <a class="back" routerLink="/" aria-label="Voltar">←</a>
+      <header class="page-head">
+        <div class="top">
+          <a class="back-link" routerLink="/" aria-label="Voltar">←</a>
+          <p class="meta">{{ lists().length === 1 ? '1 compra' : lists().length + ' compras' }}</p>
+        </div>
         <h1>Histórico</h1>
       </header>
-      @for (l of lists(); track l.id) {
-        <div class="hist-row">
-          <button type="button" class="open" (click)="open(l)">
-            <span class="icon" aria-hidden="true">{{ icon(l) }}</span>
-            <span class="text">
-              <span class="name">{{ l.name }}</span>
-              <span class="meta">{{ date(l) }} · {{ count(l) }}</span>
-            </span>
-          </button>
-          <button type="button" class="act" (click)="repeat(l)">Repetir</button>
-          <button type="button" class="act danger" (click)="deleting.set(l)">Apagar</button>
+      @if (lists().length) {
+        <div class="receipt">
+          <div class="rows">
+            @for (l of lists(); track l.id) {
+              <div class="hist-row">
+                <button type="button" class="open" (click)="open(l)">
+                  <span class="name">{{ l.name }}</span>
+                  <span class="meta">{{ typeLabel(l) }} · {{ date(l) }} · {{ count(l) }}</span>
+                </button>
+                <button type="button" class="act" (click)="repeat(l)">Repetir</button>
+                <button type="button" class="act danger" (click)="deleting.set(l)">Apagar</button>
+              </div>
+            }
+          </div>
         </div>
-      } @empty {
+      } @else {
         <p class="empty">Nenhuma compra concluída ainda.</p>
       }
     </main>
@@ -35,33 +41,29 @@ import { ToastService } from '../../ui/toast.service';
     <app-bottom-sheet [open]="!!deleting()" (closed)="deleting.set(null)">
       <h2 class="sheet-title">Apagar “{{ deleting()?.name }}”?</h2>
       <p class="hint">A lista e todos os itens dela serão apagados.</p>
-      <button type="button" class="primary" (click)="confirmDelete()">Apagar lista</button>
-      <button type="button" class="plain" (click)="deleting.set(null)">Cancelar</button>
+      <button type="button" class="btn btn-danger btn-block sheet-btn" (click)="confirmDelete()">Apagar lista</button>
+      <button type="button" class="btn btn-outline btn-block sheet-btn" (click)="deleting.set(null)">Cancelar</button>
     </app-bottom-sheet>
   `,
   styles: `
     :host { display: block; }
-    main { padding: var(--space-3) var(--space-4) var(--space-6); max-width: 640px; margin: 0 auto; }
-    .top { display: flex; align-items: center; gap: var(--space-2); min-height: 56px; }
-    h1 { margin: 0; font-size: 1.3rem; font-weight: 700; }
-    .back { display: grid; place-items: center; width: 44px; height: 44px; color: var(--text); font-size: 1.5rem; text-decoration: none; }
-    .hist-row { display: flex; align-items: center; gap: var(--space-1); min-height: 64px; border-bottom: 1px solid var(--border); }
-    .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 0;
-      border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-    .icon { font-size: 1.4rem; }
-    .text { display: flex; flex-direction: column; min-width: 0; }
-    .name { font-weight: 600; overflow-wrap: anywhere; }
-    .meta { font-size: .85rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-    .act { min-height: 44px; padding: 0 var(--space-3); border: 0; background: none; color: var(--accent); font: inherit;
-      font-weight: 600; cursor: pointer; }
+    main { padding: var(--space-3) var(--space-3) var(--space-6); max-width: 640px; margin: 0 auto; }
+    .rows { padding: 4px 0 6px; display: flex; flex-direction: column; }
+    .hist-row { display: flex; align-items: center; gap: var(--space-1); min-height: 64px; padding: 6px 8px 6px 16px; }
+    .hist-row + .hist-row { border-top: 2px dashed var(--rule-soft); }
+    .open { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 56px;
+      padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+    .open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .name { font: 600 18px/1.25 var(--font-mono); text-transform: uppercase; overflow-wrap: anywhere; }
+    .meta { font-variant-numeric: tabular-nums; }
+    .act { min-height: 44px; padding: 0 var(--space-2); border: 0; background: none; color: var(--accent);
+      font: 600 14px/1 var(--font-mono); text-transform: uppercase; cursor: pointer; }
+    .act:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .act.danger { color: var(--danger); }
-    .empty { color: var(--text-muted); padding: var(--space-5) 0; }
+    .empty { color: var(--muted); line-height: 1.5; padding: var(--space-4); }
     .sheet-title { font-size: 1.1rem; margin: 0 0 var(--space-2); }
-    .hint { color: var(--text-muted); margin: 0 0 var(--space-3); }
-    .primary, .plain { display: block; width: 100%; min-height: 52px; margin-top: var(--space-3); border-radius: var(--radius-lg);
-      font: inherit; font-weight: 600; cursor: pointer; }
-    .primary { border: 0; background: var(--danger); color: var(--danger-fg); }
-    .plain { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+    .hint { color: var(--muted); margin: 0 0 var(--space-3); }
+    .sheet-btn { margin-top: var(--space-3); }
   `,
 })
 export class History {
@@ -75,8 +77,8 @@ export class History {
     [...this.store.completedLists()].sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')),
   );
 
-  protected icon(l: ShoppingList): string {
-    return LIST_TYPES.find(t => t.id === l.type)?.icon ?? '📝';
+  protected typeLabel(l: ShoppingList): string {
+    return LIST_TYPES.find(t => t.id === l.type)?.label ?? 'Lista';
   }
 
   protected date(l: ShoppingList): string {

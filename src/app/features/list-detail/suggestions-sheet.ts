@@ -16,7 +16,7 @@ import { BottomSheet } from '../../ui/bottom-sheet';
           <button type="button" class="s-add" [attr.aria-label]="'Adicionar ' + s.name" (click)="add.emit(s)">
             <span class="plus" aria-hidden="true">+</span>
             <span class="s-name">{{ s.name }}</span>
-            <span class="s-section">{{ icon(s) }}</span>
+            <span class="s-section">{{ sectionLabel(s) }}</span>
           </button>
           <button type="button" class="s-skip" (click)="skip.emit(s)">não preciso</button>
         </div>
@@ -38,7 +38,7 @@ import { BottomSheet } from '../../ui/bottom-sheet';
     .plus { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%;
       background: var(--accent); color: var(--accent-fg); font-weight: 700; }
     .s-name { flex: 1; }
-    .s-section { opacity: .7; }
+    .s-section { color: var(--muted); font-size: 12px; text-transform: uppercase; }
     .s-skip { min-height: 44px; padding: 0 var(--space-2); border: 0; background: none; color: var(--text-muted);
       font: inherit; font-size: .85rem; cursor: pointer; }
     .empty { color: var(--text-muted); }
@@ -58,7 +58,7 @@ export class SuggestionsSheet {
   readonly continued = output<void>();
   readonly closed = output<void>();
 
-  protected icon(s: Suggestion): string {
-    return SECTIONS.find(x => x.id === s.section)?.icon ?? '';
+  protected sectionLabel(s: Suggestion): string {
+    return SECTIONS.find(x => x.id === s.section)?.label ?? '';
   }
 }

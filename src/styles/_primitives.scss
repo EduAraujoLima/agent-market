@@ -12,6 +12,11 @@
  *   .field         text input: 2px ink border, mono, 16px (no iOS zoom), min-height 48px
  *   .segmented     2px ink frame with button[aria-pressed] segments (pressed = filled ink)
  *   .chip-add      dashed small chip, e.g. "+ LEITE" suggestion
+ *   .page-head     screen header: .top row (.back-link + .meta caption) over a display-font h1
+ *   .chip          small-radius outline choice chip (button[aria-pressed]; pressed = filled ink)
+ *   .btn-danger    filled danger button (combine with .btn)
+ *   .btn-block     full-width button
+ *   .section-label .meta label above a form block
  */
 .receipt {
   display: flex; flex-direction: column; position: relative;
@@ -74,6 +79,27 @@
   border: 1.5px dashed var(--muted); border-radius: var(--radius-lg); background: transparent; color: var(--ink);
   font: 500 14px/1 var(--font-mono); text-transform: uppercase; cursor: pointer;
 }
+
+// Screen header shared by the secondary screens (same look as Home / List headers).
+.page-head {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px var(--space-4) var(--space-4);
+  .top { display: flex; align-items: center; gap: var(--space-2); margin: 0 -14px; }
+  h1 { margin: 0; font: 700 32px/1.05 var(--font-display); letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; }
+}
+.back-link {
+  display: grid; place-items: center; width: 44px; height: 44px; flex: none; color: var(--ink); font-size: 1.5rem;
+  text-decoration: none; background: none; border: 0; cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+.section-label { margin: var(--space-4) 0 var(--space-2); }
+.chip {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3);
+  border: 1.5px solid var(--ink); border-radius: var(--radius-lg); background: var(--paper); color: var(--ink);
+  font: 500 14px/1 var(--font-mono); text-transform: uppercase; cursor: pointer; text-align: left;
+  &[aria-pressed='true'] { background: var(--ink); color: var(--paper); font-weight: 600; }
+}
+.btn-danger { border-color: var(--danger); background: var(--danger); color: var(--danger-fg); }
+.btn-block { display: flex; width: 100%; }
 
 // Swipe-to-check row (SwipeToggleDirective): the underlay revealed under .swipe-content, with its rotated stamp.
 .swipe-bg {

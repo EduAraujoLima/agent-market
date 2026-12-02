@@ -6,6 +6,7 @@ test('works offline after the first visit', async ({ page, context }) => {
   // Make sure the worker controls the page so the reload below is served from its cache.
   await page.reload();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
   const quickAdd = page.getByRole('textbox', { name: 'Item a adicionar' });
   await quickAdd.fill('Arroz');

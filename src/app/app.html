@@ -1,6 +1,11 @@
 @if (store.initError()) {
   <main class="fatal" role="alert">
-    <p>Não foi possível abrir os dados do app. Se estiver em uma aba privada, abra em uma aba normal.</p>
+    <div class="receipt fatal-card">
+      <div class="fatal-body">
+        <p class="meta">Erro</p>
+        <p class="msg">Não foi possível abrir os dados do app. Se estiver em uma aba privada, abra em uma aba normal.</p>
+      </div>
+    </div>
   </main>
 } @else {
   @if (pwa.updateAvailable() || pwa.showInstallHint()) {
