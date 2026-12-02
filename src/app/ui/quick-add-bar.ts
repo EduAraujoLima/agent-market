@@ -28,22 +28,23 @@ import { pickSubmission } from './autocomplete';
     </div>
     @if (targetLabel(); as label) {
       <button type="button" class="target" (mousedown)="$event.preventDefault()" (click)="targetClick.emit()">
-        {{ label }}</button>
+        @if (split(label); as parts) {{{ parts[0] }}<span class="dest">{{ parts[1] }}</span>}</button>
     }
   `,
   styles: `
-    :host { display: grid; gap: var(--space-1); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-      padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
-      background: var(--paper); color: var(--ink); border-top: 2px solid var(--ink); }
-    .bar { display: flex; gap: var(--space-2); }
-    input { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--space-4); border-radius: var(--radius-lg);
-      border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font-family: var(--font-mono); font-size: 16px; }
+    :host { display: grid; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: calc(30px + env(safe-area-inset-bottom)); z-index: 30;
+      box-sizing: border-box; padding: 10px; background: var(--paper); color: var(--ink);
+      border: 2px solid var(--ink); border-radius: var(--radius-lg); max-width: 616px; margin: 0 auto; }
+    .bar { display: flex; gap: var(--space-2); align-items: center; }
+    input { flex: 1; min-width: 0; height: 56px; padding: 0 14px; border-radius: 4px; border: 0; box-sizing: border-box;
+      background: var(--paper-2); color: var(--ink); font: 500 18px var(--font-mono); }
     input::placeholder { color: var(--muted); opacity: 1; }
     input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-    .add { width: 48px; min-height: 48px; border: 2px solid var(--accent); border-radius: var(--radius-lg); background: var(--accent);
-      color: var(--accent-fg); font-family: var(--font-mono); font-size: 26px; line-height: 1; cursor: pointer; }
-    .target { justify-self: start; min-height: 44px; padding: 0 var(--space-3); border: 0; background: none;
-      color: var(--accent); font-family: var(--font-mono); font-size: 13px; font-weight: 600; text-transform: uppercase; cursor: pointer; }
+    .add { width: 56px; height: 56px; flex: none; border: 0; border-radius: 4px; background: var(--accent);
+      color: var(--accent-fg); font-family: var(--font-mono); font-size: 30px; line-height: 1; cursor: pointer; }
+    .target { justify-self: start; min-height: 44px; margin: -6px 0 -8px; padding: 0 2px; border: 0; background: none;
+      color: var(--muted); font: 400 13px var(--font-mono); cursor: pointer; }
+    .dest { color: var(--accent); font-weight: 600; }
     .suggestions { list-style: none; margin: 0; padding: 0; border-radius: var(--radius-lg);
       background: var(--paper); border: 2px solid var(--ink); overflow: hidden; }
     .suggestions button { width: 100%; min-height: 44px; padding: 0 var(--space-4); border: 0; background: none;
@@ -71,13 +72,20 @@ export class QuickAddBar {
     afterNextRender(() => {
       if (typeof ResizeObserver === 'undefined') return;
       const root = document.documentElement;
-      const ro = new ResizeObserver(() => root.style.setProperty('--bar-h', `${this.host.nativeElement.offsetHeight}px`));
+      // Distance from the viewport bottom to the panel's top, so the box's margin is stacked over too.
+      const ro = new ResizeObserver(() => root.style.setProperty(
+        '--bar-h', `${Math.round(window.innerHeight - this.host.nativeElement.getBoundingClientRect().top)}px`));
       ro.observe(this.host.nativeElement);
       destroyRef.onDestroy(() => {
         ro.disconnect();
         root.style.removeProperty('--bar-h');
       });
     });
+  }
+
+  protected split(label: string): [string, string] {
+    const i = label.indexOf(': ');
+    return i < 0 ? ['', label] : [label.slice(0, i + 2), label.slice(i + 2)];
   }
 
   private pick(): string {

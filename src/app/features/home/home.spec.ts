@@ -93,10 +93,10 @@ describe('Home', () => {
       const compra = await store.createList({ name: 'Compra da semana', type: 'mercado' });
       for (const name of ['Arroz', 'Feijão']) await store.addItem(compra.id, { name });
       await mount();
-      expect(headline()).toBe('Faltam 2 itens na Compra da semana');
+      expect(headline()).toBe('Faltam 2 itens em Compra da semana');
       await store.toggleItem(store.itemsFor(compra.id)()[0].id);
       await fixture.whenStable();
-      expect(headline()).toBe('Falta 1 item na Compra da semana');
+      expect(headline()).toBe('Falta 1 item em Compra da semana');
     });
 
     it('says everything is in the cart when all items are checked', async () => {
@@ -105,6 +105,12 @@ describe('Home', () => {
       await store.toggleItem(store.itemsFor(compra.id)()[0].id);
       await mount();
       expect(headline()).toBe('Tudo no carrinho em Compra da semana');
+    });
+
+    it('says the list is empty when it has no items', async () => {
+      await store.createList({ name: 'Compras', type: 'mercado' });
+      await mount();
+      expect(headline()).toBe('Lista Compras está vazia');
     });
 
     it('shows an uppercase pt-BR date line without dots', async () => {

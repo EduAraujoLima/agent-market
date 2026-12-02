@@ -15,7 +15,9 @@
  */
 .receipt {
   display: flex; flex-direction: column; position: relative;
-  background: var(--paper); color: var(--ink);
+  color: var(--ink);
+  // Paper only between the two 12px serrated strips, so the scallop bites show the page behind.
+  background: linear-gradient(var(--paper), var(--paper)) 0 12px / 100% calc(100% - 24px) no-repeat;
   &::before, &::after {
     content: ''; display: block; flex: none; height: 12px; background: var(--paper);
   }

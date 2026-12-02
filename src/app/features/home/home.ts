@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DICTIONARY } from '../../domain/dictionary';
 import { LIST_TYPES, ShoppingList } from '../../domain/model';
@@ -22,6 +22,11 @@ export class Home {
   private readonly toast = inject(ToastService);
 
   protected readonly text = signal('');
+  /** Refreshes the date line when the app comes back to the foreground (e.g. after midnight). */
+  @HostListener('document:visibilitychange')
+  protected refreshDate(): void {
+    if (!document.hidden) this.today.set(new Date());
+  }
   protected readonly sheetOpen = signal(false);
   private readonly overrideId = signal<string | null>(null);
 
@@ -53,17 +58,20 @@ export class Home {
     [...this.store.activeLists()].sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt)),
   );
 
-  protected readonly dateLine = new Intl.DateTimeFormat('pt-BR', {
+  private static readonly DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric',
-  }).format(new Date()).replace(/[.,]/g, '').toUpperCase();
+  });
+  private readonly today = signal(new Date());
+  protected readonly dateLine = computed(() => Home.DATE_FORMAT.format(this.today()).replace(/[.,]/g, '').toUpperCase());
 
   protected readonly headline = computed(() => {
     const list = this.lists()[0];
     if (!list) return 'Nenhuma lista aberta';
     const items = this.store.itemsFor(list.id)();
     const left = items.filter(i => !i.checked).length;
-    if (items.length > 0 && left === 0) return `Tudo no carrinho em ${list.name}`;
-    return left === 1 ? `Falta 1 item na ${list.name}` : `Faltam ${left} itens na ${list.name}`;
+    if (items.length === 0) return `Lista ${list.name} está vazia`;
+    if (left === 0) return `Tudo no carrinho em ${list.name}`;
+    return left === 1 ? `Falta 1 item em ${list.name}` : `Faltam ${left} itens em ${list.name}`;
   });
 
   /** Where chips add to: the sheet override, otherwise the most recent list. */
