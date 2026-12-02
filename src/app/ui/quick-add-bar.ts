@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, input, output, signal, viewChild,
+} from '@angular/core';
 
 @Component({
   selector: 'app-quick-add-bar',
@@ -22,8 +24,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, output, signal, 
       <button type="button" class="add" aria-label="Adicionar" (mousedown)="$event.preventDefault()"
         (click)="submit(suggestions()[0] ?? text())">+</button>
     </div>
-    <button type="button" class="target" (mousedown)="$event.preventDefault()" (click)="targetClick.emit()">
-      {{ targetLabel() }}</button>
+    @if (targetLabel(); as label) {
+      <button type="button" class="target" (mousedown)="$event.preventDefault()" (click)="targetClick.emit()">
+        {{ label }}</button>
+    }
   `,
   styles: `
     :host { display: grid; gap: var(--space-1); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
@@ -55,6 +59,19 @@ export class QuickAddBar {
 
   protected readonly text = signal('');
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // Publish the bar's real height (suggestions included, safe-area included) so the FAB, toast
+    // and page padding can stack above it.
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const root = document.documentElement;
+      const ro = new ResizeObserver(() => root.style.setProperty('--bar-h', `${this.host.nativeElement.offsetHeight}px`));
+      ro.observe(this.host.nativeElement);
+      inject(DestroyRef).onDestroy(() => ro.disconnect());
+    });
+  }
 
   protected onInput(e: Event): void {
     const v = (e.target as HTMLInputElement).value;

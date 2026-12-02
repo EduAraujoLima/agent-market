@@ -74,7 +74,14 @@ export class Home {
   protected async add(name: string): Promise<void> {
     const targetId = this.override()?.id;
     this.overrideId.set(null);
-    const { result, list } = await this.store.quickAdd(name, targetId);
+    let out;
+    try {
+      out = await this.store.quickAdd(name, targetId);
+    } catch {
+      this.toast.show(`Não foi possível adicionar “${name}”. Tente de novo.`);
+      return;
+    }
+    const { result, list } = out;
     if (!list) return;
     if (result.kind === 'added') this.toast.show(`${result.item.name} adicionado em ${list.name}`);
     else if (result.kind === 'duplicate') this.toast.show(`${result.existing.name} já está em ${list.name}`);

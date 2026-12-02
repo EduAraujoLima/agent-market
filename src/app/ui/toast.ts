@@ -16,7 +16,7 @@ import { ToastService } from './toast.service';
   `,
   styles: `
     :host { position: fixed; left: 0; right: 0; z-index: 50; pointer-events: none;
-      bottom: calc(var(--bar-h, 72px) + env(safe-area-inset-bottom) + var(--space-3)); display: flex; justify-content: center; }
+      bottom: calc(var(--bar-h) + 80px); /* above the FAB */ display: flex; justify-content: center; }
     .toast { pointer-events: auto; display: flex; align-items: center; gap: var(--space-3); max-width: min(92vw, 420px);
       padding: var(--space-2) var(--space-4); min-height: 44px; border-radius: var(--radius-lg);
       background: var(--toast-bg); color: var(--toast-fg); box-shadow: var(--shadow-2); animation: pop .18s ease-out; }

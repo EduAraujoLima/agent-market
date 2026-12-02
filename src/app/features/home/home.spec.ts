@@ -149,4 +149,26 @@ describe('Home', () => {
     await mount();
     expect(el().querySelector('.target')!.textContent).toContain('→ Compras (nova)');
   });
+
+  it('with no lists, quick-add creates Compras and toasts', async () => {
+    await mount();
+    await type('Arroz');
+    enter();
+    await vi.waitFor(() => {
+      toastFixture.detectChanges();
+      expect(toastText()).toContain('Arroz adicionado em Compras');
+    });
+    expect(store.activeLists().map(l => l.name)).toEqual(['Compras']);
+  });
+
+  it('shows an error toast when quickAdd rejects', async () => {
+    await mount();
+    vi.spyOn(store, 'quickAdd').mockRejectedValue(new Error('boom'));
+    await type('Arroz');
+    enter();
+    await vi.waitFor(() => {
+      toastFixture.detectChanges();
+      expect(toastText()).toContain('Não foi possível adicionar “Arroz”. Tente de novo.');
+    });
+  });
 });

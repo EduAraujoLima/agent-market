@@ -1,5 +1,5 @@
 :host { display: block; }
-main { padding: var(--space-4) var(--space-4) calc(var(--bar-h) + 96px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
+main { padding: var(--space-4) var(--space-4) calc(var(--bar-h) + 88px); max-width: 640px; margin: 0 auto; }
 h1 { font-size: 1.6rem; margin: var(--space-4) 0 var(--space-5); font-weight: 700; letter-spacing: -.01em; }
 .group { margin-bottom: var(--space-5); }
 .group h2 { font-size: .85rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
@@ -18,7 +18,7 @@ h1 { font-size: 1.6rem; margin: var(--space-4) 0 var(--space-5); font-weight: 70
 .fab { position: fixed; right: var(--space-4); z-index: 20; display: inline-flex; align-items: center; min-height: 48px;
   padding: 0 var(--space-5); border-radius: 24px; background: var(--accent); color: var(--accent-fg); font-weight: 600;
   text-decoration: none; box-shadow: var(--shadow-2);
-  bottom: calc(var(--bar-h) + var(--space-4) + env(safe-area-inset-bottom)); }
+  bottom: calc(var(--bar-h) + var(--space-4)); }
 .sheet-title { font-size: 1rem; margin: 0 0 var(--space-2); }
 .sheet-option { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: 0 var(--space-2);
   border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
