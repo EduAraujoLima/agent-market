@@ -55,7 +55,7 @@ describe('ListDetail', () => {
   }
   const filterBtn = (label: string) => btn(label);
   async function openAdd() {
-    if (!el().querySelector('app-quick-add-bar')) await click(btn('Adicionar item'));
+    if (btn('Adicionar item').getAttribute('aria-expanded') !== 'true') await click(btn('Adicionar item'));
   }
   async function type(text: string) {
     await openAdd();
@@ -211,18 +211,49 @@ describe('ListDetail', () => {
   it('the add button reveals a focused input and toggles the panel', async () => {
     const list = await seed();
     await mount(list.id);
-    expect(el().querySelector('app-quick-add-bar')).toBeNull();
     const add = btn('Adicionar item');
+    const wrap = () => el().querySelector('.add-wrap') as HTMLElement;
+    expect(wrap().hasAttribute('inert')).toBe(true);
+    expect(wrap().getAttribute('aria-hidden')).toBe('true');
     await click(add);
     await fixture.whenStable();
     const input = el().querySelector('app-quick-add-bar input') as HTMLInputElement;
     expect(input).toBeTruthy();
+    expect(wrap().hasAttribute('inert')).toBe(false);
     expect(input.placeholder).toBe('adicionar item…');
     expect(document.activeElement).toBe(input);
     expect(add.getAttribute('aria-expanded')).toBe('true');
     expect(el().querySelector('.target')).toBeNull();
     await click(add);
-    expect(el().querySelector('app-quick-add-bar')).toBeNull();
+    expect(wrap().hasAttribute('inert')).toBe(true);
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('focuses the add input synchronously inside the click (iOS keyboard needs the user gesture)', async () => {
+    const list = await seed();
+    await mount(list.id);
+    btn('Adicionar item').click(); // no await: focus must already have moved
+    expect(document.activeElement).toBe(el().querySelector('app-quick-add-bar input'));
+  });
+
+  it('a list closed with Mover shows its checked items, without the filter', async () => {
+    const list = await seed();
+    await store.toggleItem(items(list.id)[0].id);
+    await store.completeList(list.id, 'discard');
+    await mount(list.id);
+    expect(el().querySelector('.segmented')).toBeNull();
+    expect(rowNames()).toEqual([items(list.id)[0].name]);
+    expect(el().textContent).toContain('No carrinho');
+  });
+
+  it('a list closed with Manter shows pending then checked items', async () => {
+    const list = await seed();
+    await store.toggleItem(items(list.id)[0].id);
+    await store.completeList(list.id, 'keep');
+    await mount(list.id);
+    const all = items(list.id);
+    expect(rowNames().length).toBe(all.length);
+    expect(rowNames().at(-1)).toBe(all[0].name);
   });
 
   it('"O que estou esquecendo?" lives in the ⋯ menu, not the footer', async () => {
@@ -354,7 +385,7 @@ describe('ListDetail', () => {
     const firstName = el().querySelector('.suggestion .s-name')!.textContent!.trim();
     await click(el().querySelector('.suggestion .s-add') as HTMLElement);
     await vi.waitFor(() => expect(items(list.id).map(i => i.name)).toContain(firstName));
-    await click(btn('Concluir mesmo assim'));
+    await click(btn('Fechar mesmo assim'));
     expect(el().textContent).toContain('Mover para nova lista');
     expect(el().textContent).toContain('Manter nesta lista');
     expect(el().textContent).toContain('Descartar');
@@ -387,7 +418,7 @@ describe('ListDetail', () => {
     const complete = vi.spyOn(store, 'completeList');
     await click(btn('Fechar compra'));
     expect(el().textContent).toContain('Não está esquecendo nada?');
-    await click(btn('Concluir mesmo assim'));
+    await click(btn('Fechar mesmo assim'));
     await vi.waitFor(() => expect(complete).toHaveBeenCalledWith(list.id, 'keep'));
     expect(el().textContent).not.toContain('Mover para nova lista');
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/'));

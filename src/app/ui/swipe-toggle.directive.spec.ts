@@ -144,6 +144,12 @@ describe('SwipeToggleDirective', () => {
     expect(cmp.swiped).toHaveBeenCalledTimes(1);
   });
 
+  it('a new primary touch after a lost pointerup still swipes', () => {
+    fire('pointerdown', 50, 100); // pointerup never arrives (lost)
+    drag(THRESHOLD + 5);
+    expect(cmp.swiped).toHaveBeenCalledTimes(1);
+  });
+
   it('a release on window (outside the host) ends the press', () => {
     fire('pointerdown', 50, 100);
     window.dispatchEvent(ptr('pointerup', 50, 100));

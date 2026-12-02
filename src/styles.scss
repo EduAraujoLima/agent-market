@@ -69,13 +69,11 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-mono);
   line-height: 1.4;
   -webkit-tap-highlight-color: transparent;
-  padding-top: env(safe-area-inset-top);
 }
 a, button { touch-action: manipulation; }
 

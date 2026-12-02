@@ -22,7 +22,6 @@ const SPRING = 'transform .18s ease-out';
     '[style.position]': "'relative'",
     '[style.overflow]': "'hidden'",
     '(pointerdown)': 'down($event)',
-    '(pointermove)': 'move($event)',
   },
 })
 export class SwipeToggleDirective {
@@ -44,6 +43,9 @@ export class SwipeToggleDirective {
     effect(() => { this.stamp.textContent = this.swipeLabel(); });
     // Release/cancel are listened for on window while a press is tracked: a mouse released outside the row
     // never reaches the host, which used to leave the gesture stuck.
+    // pointermove fires constantly: a plain listener (not a host binding) keeps it from scheduling change detection.
+    const onMove = (e: PointerEvent) => this.move(e);
+    this.host.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', this.onUp);
     window.addEventListener('pointercancel', this.onCancel);
     const onClick = (e: Event) => {
@@ -55,6 +57,7 @@ export class SwipeToggleDirective {
     this.host.addEventListener('click', onClick, true);
     inject(DestroyRef).onDestroy(() => {
       this.host.removeEventListener('click', onClick, true);
+      this.host.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', this.onUp);
       window.removeEventListener('pointercancel', this.onCancel);
       clearTimeout(this.suppressTimer);
@@ -79,7 +82,6 @@ export class SwipeToggleDirective {
 
   protected down(e: PointerEvent): void {
     if (this.swipeDisabled() || e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if (this.pointerId !== null && e.pointerType !== 'mouse') return; // second finger
     clearTimeout(this.suppressTimer);
     this.suppress = false;
     this.pointerId = e.pointerId;
@@ -89,7 +91,7 @@ export class SwipeToggleDirective {
     this.active = false;
   }
 
-  protected move(e: PointerEvent): void {
+  private move(e: PointerEvent): void {
     if (e.pointerId !== this.pointerId) return;
     if (e.pointerType === 'mouse' && !(e.buttons & 1)) { // button released somewhere we did not see
       this.finish(false);

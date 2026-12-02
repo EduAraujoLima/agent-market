@@ -33,7 +33,7 @@ import { pickSubmission } from './autocomplete';
     }
   `,
   styles: `
-    :host { display: grid; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: calc(30px + env(safe-area-inset-bottom)); z-index: 30;
+    :host { display: grid; gap: 10px; position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); z-index: 30;
       box-sizing: border-box; padding: 10px; background: var(--paper); color: var(--ink);
       border: 2px solid var(--ink); border-radius: var(--radius-lg); max-width: 616px; margin: 0 auto; }
     /* Non-fixed variant: the parent lays the panel out in its own flow (list screen footer). */
@@ -89,7 +89,7 @@ export class QuickAddBar {
   }
 
   focus(): void {
-    this.field().nativeElement.focus();
+    this.field().nativeElement.focus({ preventScroll: true });
   }
 
   protected split(label: string): [string, string] {

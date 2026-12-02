@@ -119,6 +119,17 @@ describe('Home', () => {
     });
   });
 
+  it('hides the chips while the input has text', async () => {
+    await store.createList({ name: 'Compra da semana', type: 'mercado' });
+    await mount();
+    expect(el().querySelectorAll('.chip-add').length).toBeGreaterThan(0);
+    const input = el().querySelector('app-quick-add-bar input') as HTMLInputElement;
+    input.value = 'lei';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(el().querySelectorAll('.chip-add').length).toBe(0);
+  });
+
   it('chips offer up to 3 suggestions and tapping one quick-adds to the target and toasts', async () => {
     const compra = await store.createList({ name: 'Compra da semana', type: 'mercado' });
     await mount();

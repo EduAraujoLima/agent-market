@@ -39,8 +39,8 @@ import { SwipeToggleDirective } from './swipe-toggle.directive';
     :host { display: block; }
     .row { min-height: 54px; transition: background .3s; }
     .row.highlight { background: var(--accent-tint); }
-    .swipe-content { position: relative; display: flex; align-items: stretch; min-height: 54px; background: var(--paper);
-      will-change: transform; }
+    .swipe-content { position: relative; display: flex; align-items: stretch; min-height: 54px; background: var(--paper); }
+    .swipe-content.is-dragging { will-change: transform; }
     .row.highlight .swipe-content { background: var(--accent-tint); }
     .toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 0 0 16px;
       border: 0; background: none; color: var(--ink); font: 400 17px/1.25 var(--font-mono); text-transform: uppercase;

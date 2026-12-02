@@ -54,7 +54,7 @@
   (textChange)="text.set($event)"
   (targetClick)="sheetOpen.set(true)"
   (submitted)="add($event)">
-  @if (chips().length) {
+  @if (chips().length && !text().trim()) {
     <div chips class="chips">
       @for (c of chips(); track c) {
         <button type="button" class="chip-add" (click)="add(c, chipTarget()!.id)">+ {{ c }}</button>

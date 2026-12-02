@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -35,9 +35,9 @@ export class ListDetail {
   private readonly router = inject(Router);
   private readonly shareSvc = inject(ShareService);
   private readonly toast = inject(ToastService);
-  private readonly injector = inject(Injector);
   private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
   private readonly addBar = viewChild(QuickAddBar);
+  private readonly addWrap = viewChild<ElementRef<HTMLElement>>('addWrap');
   private busy = false;
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -67,8 +67,13 @@ export class ListDetail {
   });
   /** Items shown by the current filter, in section order, grouped under section headings. */
   protected readonly groups = computed(() => {
-    const shown = this.filter() === 'cart' ? this.cart() : this.pending();
-    return SECTIONS.map(s => ({ ...s, items: shown.filter(i => i.section === s.id) })).filter(g => g.items.length);
+    const group = (items: ListItem[], heading: boolean) =>
+      SECTIONS.map(s => ({ ...s, items: items.filter(i => i.section === s.id), heading }))
+        .filter(g => g.items.length)
+        .map((g, n) => ({ ...g, key: `${heading ? 'c' : 'p'}-${g.id}`, heading: heading && n === 0 }));
+    // A closed list has no filter: everything it kept is shown, still-open items first, then the checked ones.
+    if (this.readonly()) return [...group(this.pending(), false), ...group(this.cart(), true)];
+    return group(this.filter() === 'cart' ? this.cart() : this.pending(), false);
   });
   protected readonly suggestions = computed(() => {
     const l = this.list();
@@ -105,7 +110,13 @@ export class ListDetail {
   protected toggleAdd(): void {
     const open = !this.addOpen();
     this.addOpen.set(open);
-    if (open) afterNextRender(() => this.addBar()?.focus(), { injector: this.injector });
+    if (open) {
+      // iOS only raises the keyboard for a focus() made synchronously inside the tap, before change detection
+      // would lift `inert` from the panel: lift it by hand, then focus.
+      const wrap = this.addWrap()?.nativeElement;
+      if (wrap) wrap.inert = false;
+      this.addBar()?.focus();
+    }
   }
 
   protected openForgot(): void {
