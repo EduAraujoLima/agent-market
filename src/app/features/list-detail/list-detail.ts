@@ -1,0 +1,203 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { DICTIONARY } from '../../domain/dictionary';
+import { LIST_TYPES, ListItem, SECTIONS, SectionId } from '../../domain/model';
+import { Suggestion } from '../../domain/suggestions';
+import { formatListForWhatsApp } from '../../domain/whatsapp';
+import { ShareService } from '../../platform/share.service';
+import { ShoppingStore } from '../../state/shopping-store';
+import { rankSuggestions } from '../../ui/autocomplete';
+import { BottomSheet } from '../../ui/bottom-sheet';
+import { ItemRow } from '../../ui/item-row';
+import { QuickAddBar } from '../../ui/quick-add-bar';
+import { ToastService } from '../../ui/toast.service';
+import { CompleteSheet, UncheckedChoice } from './complete-sheet';
+import { SuggestionsSheet } from './suggestions-sheet';
+
+type Sheet = 'edit' | 'share' | 'menu' | 'rename' | 'template' | 'delete' | 'suggest' | 'forgot' | 'unchecked';
+
+const DICTIONARY_NAMES = DICTIONARY.map(e => e.name);
+const HIGHLIGHT_MS = 1500;
+
+@Component({
+  selector: 'app-list-detail',
+  imports: [RouterLink, BottomSheet, ItemRow, QuickAddBar, SuggestionsSheet, CompleteSheet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './list-detail.html',
+  styleUrl: './list-detail.scss',
+})
+export class ListDetail {
+  private readonly store = inject(ShoppingStore);
+  private readonly router = inject(Router);
+  private readonly shareSvc = inject(ShareService);
+  private readonly toast = inject(ToastService);
+  private highlightTimer: ReturnType<typeof setTimeout> | undefined;
+
+  protected readonly sections = SECTIONS;
+  protected readonly sheet = signal<Sheet | null>(null);
+  protected readonly text = signal('');
+  protected readonly highlightId = signal<string | null>(null);
+  protected readonly includeChecked = signal(false);
+  protected readonly editing = signal<ListItem | null>(null);
+  protected readonly draft = signal({ name: '', quantity: '', note: '', section: 'outros' as SectionId });
+  protected readonly nameDraft = signal('');
+
+  private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map(p => p.get('id'))), { initialValue: null });
+  protected readonly list = computed(() => this.store.lists().find(l => l.id === this.id()));
+  protected readonly readonly = computed(() => this.list()?.status === 'completed');
+  protected readonly icon = computed(() => LIST_TYPES.find(t => t.id === this.list()?.type)?.icon ?? '');
+  private readonly items = computed(() => {
+    const id = this.id();
+    return id ? this.store.itemsFor(id)() : [];
+  });
+  protected readonly pending = computed(() => this.items().filter(i => !i.checked));
+  protected readonly cart = computed(() => {
+    const rank = (i: ListItem) => SECTIONS.findIndex(s => s.id === i.section);
+    return this.items().filter(i => i.checked).sort((a, b) => rank(a) - rank(b) || a.order - b.order);
+  });
+  protected readonly groups = computed(() =>
+    SECTIONS.map(s => ({ ...s, items: this.pending().filter(i => i.section === s.id) })).filter(g => g.items.length),
+  );
+  protected readonly progress = computed(() => `${this.cart().length}/${this.items().length}`);
+  protected readonly suggestions = computed(() => {
+    const l = this.list();
+    return l ? this.store.suggestionsFor(l.id) : [];
+  });
+  protected readonly quickSuggestions = computed(() =>
+    rankSuggestions(this.text(), [...this.store.catalog().values()].map(c => c.name), DICTIONARY_NAMES),
+  );
+
+  constructor() {
+    effect(() => {
+      if (this.id() && !this.list()) void this.router.navigateByUrl('/');
+    });
+  }
+
+  protected toggle(item: ListItem): void {
+    if (!this.readonly()) void this.store.toggleItem(item.id);
+  }
+
+  protected async add(name: string): Promise<void> {
+    const l = this.list();
+    if (!l) return;
+    try {
+      const r = await this.store.addItem(l.id, { name });
+      if (r.kind === 'duplicate') {
+        this.highlight(r.existing.id);
+        this.toast.show(`${r.existing.name} já está na lista`);
+      }
+    } catch {
+      this.toast.show(`Não foi possível adicionar “${name}”. Tente de novo.`);
+    }
+  }
+
+  private highlight(id: string): void {
+    clearTimeout(this.highlightTimer);
+    this.highlightId.set(id);
+    setTimeout(() => document.getElementById(`item-${id}`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }));
+    this.highlightTimer = setTimeout(() => this.highlightId.set(null), HIGHLIGHT_MS);
+  }
+
+  protected openEdit(item: ListItem): void {
+    this.editing.set(item);
+    this.draft.set({ name: item.name, quantity: item.quantity ?? '', note: item.note ?? '', section: item.section });
+    this.sheet.set('edit');
+  }
+
+  protected patchDraft(key: 'name' | 'quantity' | 'note' | 'section', e: Event): void {
+    this.draft.update(d => ({ ...d, [key]: (e.target as HTMLInputElement).value }));
+  }
+
+  protected async saveEdit(): Promise<void> {
+    const item = this.editing();
+    const d = this.draft();
+    if (!item || !d.name.trim()) return;
+    const { quantity: _q, note: _n, ...rest } = item;
+    const quantity = d.quantity.trim();
+    const note = d.note.trim();
+    this.sheet.set(null);
+    await this.store.updateItem({
+      ...rest, name: d.name.trim(), section: d.section,
+      ...(quantity ? { quantity } : {}), ...(note ? { note } : {}),
+    });
+  }
+
+  protected async removeEdited(): Promise<void> {
+    const item = this.editing();
+    this.sheet.set(null);
+    if (item) await this.store.deleteItem(item.id);
+  }
+
+  protected async share(): Promise<void> {
+    const l = this.list();
+    if (!l) return;
+    this.sheet.set(null);
+    const r = await this.shareSvc.shareText(formatListForWhatsApp(l, this.items(), { includeChecked: this.includeChecked() }));
+    if (r === 'copied') this.toast.show('Lista copiada — cole no WhatsApp');
+    else if (r === 'failed') this.toast.show('Não foi possível compartilhar a lista.');
+  }
+
+  protected openNameSheet(kind: 'rename' | 'template'): void {
+    this.nameDraft.set(this.list()?.name ?? '');
+    this.sheet.set(kind);
+  }
+
+  protected async saveName(): Promise<void> {
+    const l = this.list();
+    const name = this.nameDraft().trim();
+    if (!l || !name) return;
+    const kind = this.sheet();
+    this.sheet.set(null);
+    if (kind === 'rename') await this.store.renameList(l.id, name);
+    else {
+      await this.store.saveListAsTemplate(l.id, name);
+      this.toast.show('Modelo salvo');
+    }
+  }
+
+  protected async deleteList(): Promise<void> {
+    const l = this.list();
+    this.sheet.set(null);
+    if (!l) return;
+    await this.store.deleteList(l.id);
+    this.toast.show('Lista apagada');
+  }
+
+  protected async repeat(): Promise<void> {
+    const l = this.list();
+    if (!l) return;
+    const copy = await this.store.createList({ name: l.name, type: l.type, fromListId: l.id });
+    await this.router.navigateByUrl(`/lista/${copy.id}`);
+  }
+
+  protected addSuggestion(s: Suggestion): void {
+    const l = this.list();
+    if (l) void this.store.addItem(l.id, { name: s.name, section: s.section });
+  }
+
+  protected dismissSuggestion(s: Suggestion): void {
+    const l = this.list();
+    if (l) void this.store.dismiss(l.id, s);
+  }
+
+  protected startComplete(): void {
+    if (this.suggestions().length) this.sheet.set('suggest');
+    else this.afterSuggestions();
+  }
+
+  protected afterSuggestions(): void {
+    if (this.pending().length) this.sheet.set('unchecked');
+    else void this.finish('keep');
+  }
+
+  protected async finish(choice: UncheckedChoice): Promise<void> {
+    const l = this.list();
+    this.sheet.set(null);
+    if (!l) return;
+    await this.store.completeList(l.id, choice);
+    this.toast.show('Compra concluída');
+    await this.router.navigateByUrl('/');
+  }
+}

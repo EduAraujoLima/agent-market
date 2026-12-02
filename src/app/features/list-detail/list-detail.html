@@ -1,0 +1,109 @@
+@if (list(); as l) {
+  <main [class.no-bar]="readonly()">
+    <header class="top">
+      <a class="back" routerLink="/" aria-label="Voltar">←</a>
+      <h1><span aria-hidden="true">{{ icon() }}</span> {{ l.name }}</h1>
+      <span class="progress" aria-label="Itens no carrinho">{{ progress() }}</span>
+      <button type="button" class="icon-btn" aria-label="Mais opções" (click)="sheet.set('menu')">⋯</button>
+    </header>
+
+    @if (readonly()) {
+      <p class="done-note">Compra concluída. <button type="button" class="repeat" (click)="repeat()">Repetir</button></p>
+    } @else {
+      <div class="actions">
+        <button type="button" class="chip" (click)="sheet.set('share')">Compartilhar</button>
+        <button type="button" class="chip" (click)="sheet.set('forgot')">O que estou esquecendo?</button>
+      </div>
+    }
+
+    @for (g of groups(); track g.id) {
+      <section class="section">
+        <h2 class="section-title"><span aria-hidden="true">{{ g.icon }}</span> {{ g.label }}</h2>
+        @for (i of g.items; track i.id) {
+          <app-item-row [item]="i" [readonly]="readonly()" [highlight]="highlightId() === i.id"
+            (toggled)="toggle(i)" (edit)="openEdit(i)" />
+        }
+      </section>
+    }
+
+    @if (cart().length) {
+      <section class="section cart">
+        <h2 class="cart-title">No carrinho ({{ cart().length }})</h2>
+        @for (i of cart(); track i.id) {
+          <app-item-row [item]="i" [readonly]="readonly()" [highlight]="highlightId() === i.id"
+            (toggled)="toggle(i)" (edit)="openEdit(i)" />
+        }
+      </section>
+    }
+
+    @if (!groups().length && !cart().length) {
+      <p class="empty">Lista vazia. Digite embaixo para adicionar o primeiro item.</p>
+    }
+
+    @if (!readonly()) {
+      <button type="button" class="finish" (click)="startComplete()">Concluir compra</button>
+    }
+  </main>
+
+  @if (!readonly()) {
+    <app-quick-add-bar placeholder="Adicionar item…" [targetLabel]="null" [suggestions]="quickSuggestions()"
+      (textChange)="text.set($event)" (submitted)="add($event)" />
+  }
+
+  <app-bottom-sheet [open]="sheet() === 'edit'" (closed)="sheet.set(null)">
+    <h2 class="sheet-title">Editar item</h2>
+    <label for="edit-name">Nome</label>
+    <input id="edit-name" type="text" [value]="draft().name" (input)="patchDraft('name', $event)" />
+    <label for="edit-qty">Quantidade</label>
+    <input id="edit-qty" type="text" [value]="draft().quantity" placeholder="ex.: 2 kg" (input)="patchDraft('quantity', $event)" />
+    <label for="edit-note">Observação</label>
+    <input id="edit-note" type="text" [value]="draft().note" (input)="patchDraft('note', $event)" />
+    <label for="edit-section">Seção</label>
+    <select id="edit-section" [value]="draft().section" (change)="patchDraft('section', $event)">
+      @for (s of sections; track s.id) {
+        <option [value]="s.id" [selected]="s.id === draft().section">{{ s.icon }} {{ s.label }}</option>
+      }
+    </select>
+    <button type="button" class="primary" [disabled]="!draft().name.trim()" (click)="saveEdit()">Salvar</button>
+    <button type="button" class="plain danger" (click)="removeEdited()">Remover item</button>
+  </app-bottom-sheet>
+
+  <app-bottom-sheet [open]="sheet() === 'share'" (closed)="sheet.set(null)">
+    <h2 class="sheet-title">Compartilhar lista</h2>
+    <label class="check" for="include-checked">
+      <input id="include-checked" type="checkbox" [checked]="includeChecked()"
+        (change)="includeChecked.set($any($event.target).checked)" />
+      Incluir itens marcados
+    </label>
+    <button type="button" class="primary" (click)="share()">Enviar</button>
+  </app-bottom-sheet>
+
+  <app-bottom-sheet [open]="sheet() === 'menu'" (closed)="sheet.set(null)">
+    <button type="button" class="sheet-option" (click)="openNameSheet('template')">Salvar como modelo</button>
+    <button type="button" class="sheet-option" (click)="openNameSheet('rename')">Renomear</button>
+    <button type="button" class="sheet-option danger" (click)="sheet.set('delete')">Apagar</button>
+  </app-bottom-sheet>
+
+  <app-bottom-sheet [open]="sheet() === 'rename' || sheet() === 'template'" (closed)="sheet.set(null)">
+    <h2 class="sheet-title">{{ sheet() === 'rename' ? 'Renomear lista' : 'Salvar como modelo' }}</h2>
+    <label for="rename-input">Nome</label>
+    <input id="rename-input" type="text" [value]="nameDraft()" (input)="nameDraft.set($any($event.target).value)"
+      (keydown.enter)="saveName()" />
+    <button type="button" class="primary" [disabled]="!nameDraft().trim()" (click)="saveName()">Salvar</button>
+  </app-bottom-sheet>
+
+  <app-bottom-sheet [open]="sheet() === 'delete'" (closed)="sheet.set(null)">
+    <h2 class="sheet-title">Apagar “{{ l.name }}”?</h2>
+    <p class="hint">A lista e todos os itens dela serão apagados.</p>
+    <button type="button" class="primary danger-bg" (click)="deleteList()">Apagar lista</button>
+    <button type="button" class="plain" (click)="sheet.set(null)">Cancelar</button>
+  </app-bottom-sheet>
+
+  <app-suggestions-sheet [open]="sheet() === 'suggest' || sheet() === 'forgot'" [suggestions]="suggestions()"
+    [continueLabel]="sheet() === 'suggest' ? 'Concluir mesmo assim' : null"
+    (add)="addSuggestion($event)" (skip)="dismissSuggestion($event)" (continued)="afterSuggestions()"
+    (closed)="sheet.set(null)" />
+
+  <app-complete-sheet [open]="sheet() === 'unchecked'" [count]="pending().length" (chosen)="finish($event)"
+    (closed)="sheet.set(null)" />
+}
