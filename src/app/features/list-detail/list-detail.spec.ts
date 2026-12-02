@@ -36,7 +36,29 @@ describe('ListDetail', () => {
     b.click();
     await fixture.whenStable();
   }
+  const swipeRow = (name: string) => rowByName(name).querySelector('.row') as HTMLElement;
+  function pointer(target: HTMLElement, type: string, x: number, y = 0) {
+    const init = { clientX: x, clientY: y, bubbles: true, cancelable: true, pointerId: 7, button: 0, isPrimary: true, pointerType: 'touch' };
+    target.dispatchEvent(typeof PointerEvent === 'function'
+      ? new PointerEvent(type, init)
+      : Object.assign(new MouseEvent(type, init), { pointerId: 7 }));
+  }
+  /** Drags a row `frac` of its (mocked, 300px) width to the right and releases. */
+  async function swipe(name: string, frac: number) {
+    const row = swipeRow(name);
+    row.getBoundingClientRect = () => ({ width: 300, height: 54, left: 0, top: 0, right: 300, bottom: 54, x: 0, y: 0, toJSON: () => ({}) });
+    pointer(row, 'pointerdown', 20);
+    pointer(row, 'pointermove', 20 + (300 * frac) / 2);
+    pointer(row, 'pointermove', 20 + 300 * frac);
+    pointer(row, 'pointerup', 20 + 300 * frac);
+    await fixture.whenStable();
+  }
+  const filterBtn = (label: string) => btn(label);
+  async function openAdd() {
+    if (!el().querySelector('app-quick-add-bar')) await click(btn('Adicionar item'));
+  }
   async function type(text: string) {
+    await openAdd();
     const input = el().querySelector('app-quick-add-bar input') as HTMLInputElement;
     input.value = text;
     input.dispatchEvent(new Event('input'));
@@ -89,26 +111,134 @@ describe('ListDetail', () => {
     const list = await seed();
     await mount(list.id);
     const headers = [...el().querySelectorAll('.section-title')].map(h => h.textContent!.trim());
-    expect(headers).toEqual(['🥬 Hortifrúti', '🥖 Padaria', '🥫 Mercearia']);
+    expect(headers).toEqual(['Hortifrúti', 'Padaria', 'Mercearia']);
     expect(rowNames()).toEqual(['Banana', 'Pão', 'Arroz', 'Feijão']);
-    expect(el().querySelector('.progress')!.textContent!.trim()).toBe('0/4');
+    expect(el().querySelector('.status')!.textContent!.trim()).toBe('Mercado · 0 de 4 no carrinho');
     expect(el().querySelector('h1')!.textContent).toContain('Compra da semana');
   });
 
-  it('tapping a row toggles it into "No carrinho (n)" at the bottom and updates the header', async () => {
+  it('tapping a row toggles it out of "Falta" into "No carrinho" and updates counts and header', async () => {
     const list = await seed();
     await mount(list.id);
+    expect(filterBtn('Falta 4').getAttribute('aria-pressed')).toBe('true');
+    expect(filterBtn('No carrinho 0').getAttribute('aria-pressed')).toBe('false');
     await click(rowByName('Pão').querySelector('.toggle') as HTMLElement);
     await vi.waitFor(() => {
       expect(items(list.id).find(i => i.name === 'Pão')!.checked).toBe(true);
     });
     await fixture.whenStable();
-    expect(el().querySelector('.cart-title')!.textContent).toContain('No carrinho (1)');
-    expect(rowNames()).toEqual(['Banana', 'Arroz', 'Feijão', 'Pão']);
-    expect(el().querySelector('.progress')!.textContent!.trim()).toBe('1/4');
-    expect([...el().querySelectorAll('.section-title')].map(h => h.textContent!.trim())).toEqual([
-      '🥬 Hortifrúti', '🥫 Mercearia',
-    ]);
+    expect(rowNames()).toEqual(['Banana', 'Arroz', 'Feijão']);
+    expect(filterBtn('Falta 3')).toBeTruthy();
+    expect(filterBtn('No carrinho 1')).toBeTruthy();
+    expect(el().querySelector('.status')!.textContent!.trim()).toBe('Mercado · 1 de 4 no carrinho');
+    expect([...el().querySelectorAll('.section-title')].map(h => h.textContent!.trim())).toEqual(['Hortifrúti', 'Mercearia']);
+  });
+
+  it('the filter switches between pending and in-cart items', async () => {
+    const list = await seed();
+    await store.toggleItem(items(list.id).find(i => i.name === 'Pão')!.id);
+    await store.toggleItem(items(list.id).find(i => i.name === 'Arroz')!.id);
+    await mount(list.id);
+    expect(rowNames()).toEqual(['Banana', 'Feijão']);
+    expect(btn('Falta 2').textContent).toContain('Falta 2');
+    expect(btn('No carrinho 2').textContent).toContain('No carrinho 2');
+    await click(btn('No carrinho 2'));
+    expect(rowNames()).toEqual(['Pão', 'Arroz']);
+    expect([...el().querySelectorAll('.section-title')].map(h => h.textContent!.trim())).toEqual(['Padaria', 'Mercearia']);
+    expect(btn('No carrinho 2').getAttribute('aria-pressed')).toBe('true');
+    expect(rowByName('Arroz').querySelector('.box')!.textContent!.trim()).toBe('[x]');
+    await click(btn('Falta 2'));
+    expect(rowNames()).toEqual(['Banana', 'Feijão']);
+    expect(rowByName('Banana').querySelector('.box')!.textContent!.trim()).toBe('[ ]');
+  });
+
+  it('swiping a row past 35% toggles it through the store, exactly once (no tap double toggle)', async () => {
+    const list = await seed();
+    await mount(list.id);
+    const toggle = vi.spyOn(store, 'toggleItem');
+    await swipe('Pão', 0.5);
+    // the browser's click after the gesture lands on the row content: it must be swallowed
+    (rowByName('Pão').querySelector('.toggle') as HTMLElement)?.click();
+    await vi.waitFor(() => expect(items(list.id).find(i => i.name === 'Pão')!.checked).toBe(true));
+    await fixture.whenStable();
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(toggle).toHaveBeenCalledWith(items(list.id).find(i => i.name === 'Pão')!.id);
+  });
+
+  it('a short swipe (under 35%) or a vertical drag toggles nothing', async () => {
+    const list = await seed();
+    await mount(list.id);
+    const toggle = vi.spyOn(store, 'toggleItem');
+    await swipe('Pão', 0.2);
+    const row = swipeRow('Arroz');
+    pointer(row, 'pointerdown', 20, 10);
+    pointer(row, 'pointermove', 40, 80);
+    pointer(row, 'pointermove', 200, 90);
+    pointer(row, 'pointerup', 200, 90);
+    await fixture.whenStable();
+    expect(toggle).not.toHaveBeenCalled();
+    expect(rowNames()).toHaveLength(4);
+  });
+
+  it('in the "No carrinho" filter, swiping unchecks the item', async () => {
+    const list = await seed();
+    await store.toggleItem(items(list.id).find(i => i.name === 'Pão')!.id);
+    await mount(list.id);
+    await click(btn('No carrinho 1'));
+    expect(swipeRow('Pão').querySelector('.swipe-bg')!.textContent!.trim()).toBe('FALTA');
+    await swipe('Pão', 0.5);
+    await vi.waitFor(() => expect(items(list.id).find(i => i.name === 'Pão')!.checked).toBe(false));
+  });
+
+  it('a completed list ignores swipes', async () => {
+    const list = await seed();
+    await store.toggleItem(items(list.id)[0].id);
+    await store.completeList(list.id, 'keep');
+    await mount(list.id);
+    const toggle = vi.spyOn(store, 'toggleItem');
+    await swipe('Arroz', 0.6);
+    expect(toggle).not.toHaveBeenCalled();
+  });
+
+  it('shows the swipe hint only while nothing is checked', async () => {
+    const list = await seed();
+    await mount(list.id);
+    expect(el().querySelector('.hint-swipe')!.textContent).toContain('deslize o item → para carimbar');
+    await click(rowByName('Pão').querySelector('.toggle') as HTMLElement);
+    await vi.waitFor(() => expect(el().querySelector('.hint-swipe')).toBeNull());
+  });
+
+  it('the add button reveals a focused input and toggles the panel', async () => {
+    const list = await seed();
+    await mount(list.id);
+    expect(el().querySelector('app-quick-add-bar')).toBeNull();
+    const add = btn('Adicionar item');
+    await click(add);
+    await fixture.whenStable();
+    const input = el().querySelector('app-quick-add-bar input') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    expect(input.placeholder).toBe('adicionar item…');
+    expect(document.activeElement).toBe(input);
+    expect(add.getAttribute('aria-expanded')).toBe('true');
+    expect(el().querySelector('.target')).toBeNull();
+    await click(add);
+    expect(el().querySelector('app-quick-add-bar')).toBeNull();
+  });
+
+  it('"O que estou esquecendo?" lives in the ⋯ menu, not the footer', async () => {
+    const list = await seed();
+    await mount(list.id);
+    expect(btn('O que estou esquecendo?')).toBeUndefined();
+    await click(btn('Mais opções'));
+    expect(btn('O que estou esquecendo?')).toBeTruthy();
+    await click(btn('O que estou esquecendo?'));
+    expect(el().textContent).toContain('Não está esquecendo nada?');
+  });
+
+  it('has no emoji in the list UI', async () => {
+    const list = await seed();
+    await mount(list.id);
+    expect(el().querySelector('main')!.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
   it('adds an item from the quick-add bar', async () => {
@@ -120,6 +250,7 @@ describe('ListDetail', () => {
     await fixture.whenStable();
     expect(rowNames()).toContain('Leite');
     expect(el().querySelector('.target')).toBeNull();
+    expect(el().querySelector('app-quick-add-bar')).toBeTruthy();
   });
 
   it('a duplicate adds nothing, highlights the existing row and toasts', async () => {
@@ -173,14 +304,14 @@ describe('ListDetail', () => {
     await click(rowByName('Pão').querySelector('.toggle') as HTMLElement);
     await vi.waitFor(() => expect(items(list.id).some(i => i.checked)).toBe(true));
     await fixture.whenStable();
-    await click(btn('Compartilhar'));
+    await click(btn('Enviar no WhatsApp'));
     await click(btn('Enviar'));
     const cur = () => store.lists().find(l => l.id === list.id)!;
     await vi.waitFor(() => expect(share.shareText).toHaveBeenCalledTimes(1));
     expect(share.shareText).toHaveBeenLastCalledWith(
       formatListForWhatsApp(cur(), items(list.id), { includeChecked: false }),
     );
-    await click(btn('Compartilhar'));
+    await click(btn('Enviar no WhatsApp'));
     await click(el().querySelector('#include-checked') as HTMLElement);
     await click(btn('Enviar'));
     await vi.waitFor(() => expect(share.shareText).toHaveBeenCalledTimes(2));
@@ -194,7 +325,7 @@ describe('ListDetail', () => {
     await mount(list.id);
     const send = async (r: string) => {
       share.shareText.mockResolvedValue(r);
-      await click(btn('Compartilhar'));
+      await click(btn('Enviar no WhatsApp'));
       await click(btn('Enviar'));
       await vi.waitFor(() => expect(share.shareText).toHaveBeenCalled());
       await fixture.whenStable();
@@ -209,14 +340,14 @@ describe('ListDetail', () => {
     expect(toastText()).toContain('Não foi possível compartilhar a lista.');
   });
 
-  it('Concluir compra: suggestions, then unchecked question, then completes and goes home', async () => {
+  it('Fechar compra: suggestions, then unchecked question, then completes and goes home', async () => {
     const list = await seed();
     await mount(list.id);
     await click(rowByName('Pão').querySelector('.toggle') as HTMLElement);
     await vi.waitFor(() => expect(items(list.id).some(i => i.checked)).toBe(true));
     await fixture.whenStable();
     const complete = vi.spyOn(store, 'completeList');
-    await click(btn('Concluir compra'));
+    await click(btn('Fechar compra'));
     expect(el().textContent).toContain('Não está esquecendo nada?');
     expect(btn('não preciso')).toBeTruthy();
     // one-tap add of the first suggestion
@@ -232,7 +363,7 @@ describe('ListDetail', () => {
     await vi.waitFor(() => expect(complete).toHaveBeenCalledWith(list.id, 'move'));
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/'));
     toastFixture.detectChanges();
-    expect(toastText()).toContain('Compra concluída');
+    expect(toastText()).toContain('Compra fechada');
     expect(store.activeLists().some(l => l.id !== list.id)).toBe(true);
   });
 
@@ -242,7 +373,7 @@ describe('ListDetail', () => {
     const list = await seed();
     vi.spyOn(store, 'suggestionsFor').mockReturnValue([]);
     await mount(list.id);
-    await click(btn('Concluir compra'));
+    await click(btn('Fechar compra'));
     expect(el().textContent).not.toContain('Não está esquecendo nada?');
     expect(el().textContent).toContain('Mover para nova lista');
   });
@@ -254,7 +385,7 @@ describe('ListDetail', () => {
     vi.spyOn(store, 'suggestionsFor').mockReturnValue(sug);
     await mount(list.id);
     const complete = vi.spyOn(store, 'completeList');
-    await click(btn('Concluir compra'));
+    await click(btn('Fechar compra'));
     expect(el().textContent).toContain('Não está esquecendo nada?');
     await click(btn('Concluir mesmo assim'));
     await vi.waitFor(() => expect(complete).toHaveBeenCalledWith(list.id, 'keep'));
@@ -269,7 +400,7 @@ describe('ListDetail', () => {
       await store.toggleItem(items(list.id)[0].id);
       await mount(list.id);
       const complete = vi.spyOn(store, 'completeList');
-      await click(btn('Concluir compra'));
+      await click(btn('Fechar compra'));
       await click(btn(label));
       await vi.waitFor(() => expect(complete).toHaveBeenCalledWith(list.id, choice));
       await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/'));
@@ -284,7 +415,7 @@ describe('ListDetail', () => {
     vi.spyOn(store, 'suggestionsFor').mockReturnValue([]);
     vi.spyOn(store, 'completeList').mockRejectedValue(new Error('boom'));
     await mount(list.id);
-    await click(btn('Concluir compra'));
+    await click(btn('Fechar compra'));
     await click(btn('Descartar'));
     await vi.waitFor(() => {
       toastFixture.detectChanges();
@@ -312,6 +443,7 @@ describe('ListDetail', () => {
     const list = await seed();
     await mount(list.id);
     const spy = vi.spyOn(store, 'dismiss');
+    await click(btn('Mais opções'));
     await click(btn('O que estou esquecendo?'));
     expect(el().textContent).toContain('Não está esquecendo nada?');
     const name = el().querySelector('.suggestion .s-name')!.textContent!.trim();
@@ -328,6 +460,7 @@ describe('ListDetail', () => {
     const list = await seed();
     await mount(list.id);
     vi.spyOn(store, method).mockRejectedValue(new Error('boom'));
+    await click(btn('Mais opções'));
     await click(btn('O que estou esquecendo?'));
     await click(el().querySelector(selector) as HTMLElement);
     await vi.waitFor(() => {
@@ -378,7 +511,8 @@ describe('ListDetail', () => {
     await store.completeList(list.id, 'keep');
     await mount(list.id);
     expect(el().querySelector('app-quick-add-bar')).toBeNull();
-    expect(btn('Concluir compra')).toBeUndefined();
+    expect(btn('Fechar compra')).toBeUndefined();
+    expect(el().querySelector('.done-note')!.textContent).toContain('Compra fechada.');
     await click(rowByName('Arroz').querySelector('.toggle') as HTMLElement);
     expect(items(list.id).find(i => i.name === 'Arroz')!.checked).toBe(false);
     const create = vi.spyOn(store, 'createList');

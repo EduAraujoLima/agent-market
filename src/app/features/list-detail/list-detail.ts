@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -17,6 +17,7 @@ import { ToastService } from '../../ui/toast.service';
 import { CompleteSheet, UncheckedChoice } from './complete-sheet';
 import { SuggestionsSheet } from './suggestions-sheet';
 
+type Filter = 'pending' | 'cart';
 type Sheet = 'edit' | 'share' | 'menu' | 'rename' | 'template' | 'delete' | 'suggest' | 'forgot' | 'unchecked';
 
 const DICTIONARY_NAMES = DICTIONARY.map(e => e.name);
@@ -34,10 +35,14 @@ export class ListDetail {
   private readonly router = inject(Router);
   private readonly shareSvc = inject(ShareService);
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly addBar = viewChild(QuickAddBar);
   private busy = false;
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly sections = SECTIONS;
+  protected readonly filter = signal<Filter>('pending');
+  protected readonly addOpen = signal(false);
   protected readonly sheet = signal<Sheet | null>(null);
   protected readonly text = signal('');
   protected readonly highlightId = signal<string | null>(null);
@@ -49,7 +54,7 @@ export class ListDetail {
   private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map(p => p.get('id'))), { initialValue: null });
   protected readonly list = computed(() => this.store.lists().find(l => l.id === this.id()));
   protected readonly readonly = computed(() => this.list()?.status === 'completed');
-  protected readonly icon = computed(() => LIST_TYPES.find(t => t.id === this.list()?.type)?.icon ?? '');
+  protected readonly typeLabel = computed(() => LIST_TYPES.find(t => t.id === this.list()?.type)?.label ?? '');
   private readonly items = computed(() => {
     const id = this.id();
     return id ? this.store.itemsFor(id)() : [];
@@ -59,10 +64,11 @@ export class ListDetail {
     const rank = (i: ListItem) => SECTIONS.findIndex(s => s.id === i.section);
     return this.items().filter(i => i.checked).sort((a, b) => rank(a) - rank(b) || a.order - b.order);
   });
-  protected readonly groups = computed(() =>
-    SECTIONS.map(s => ({ ...s, items: this.pending().filter(i => i.section === s.id) })).filter(g => g.items.length),
-  );
-  protected readonly progress = computed(() => `${this.cart().length}/${this.items().length}`);
+  /** Items shown by the current filter, in section order, grouped under section headings. */
+  protected readonly groups = computed(() => {
+    const shown = this.filter() === 'cart' ? this.cart() : this.pending();
+    return SECTIONS.map(s => ({ ...s, items: shown.filter(i => i.section === s.id) })).filter(g => g.items.length);
+  });
   protected readonly suggestions = computed(() => {
     const l = this.list();
     return l ? this.store.suggestionsFor(l.id) : [];
@@ -81,12 +87,28 @@ export class ListDetail {
     if (!this.readonly()) void this.store.toggleItem(item.id);
   }
 
+  protected setFilter(f: Filter): void {
+    this.filter.set(f);
+  }
+
+  protected toggleAdd(): void {
+    const open = !this.addOpen();
+    this.addOpen.set(open);
+    if (open) afterNextRender(() => this.addBar()?.focus(), { injector: this.injector });
+  }
+
+  protected openForgot(): void {
+    this.sheet.set('forgot');
+  }
+
   protected async add(name: string): Promise<void> {
     const l = this.list();
     if (!l) return;
     try {
       const r = await this.store.addItem(l.id, { name });
       if (r.kind === 'duplicate') {
+        // The existing row must be visible to be highlighted: it may be on the other tab.
+        this.filter.set(r.existing.checked ? 'cart' : 'pending');
         this.highlight(r.existing.id);
         this.toast.show(`${r.existing.name} já está na lista`);
       }
@@ -222,7 +244,7 @@ export class ListDetail {
     this.busy = true;
     await this.attempt(async () => {
       await this.store.completeList(l.id, choice);
-      this.toast.show('Compra concluída');
+      this.toast.show('Compra fechada');
       await this.router.navigateByUrl('/');
     });
     this.busy = false;

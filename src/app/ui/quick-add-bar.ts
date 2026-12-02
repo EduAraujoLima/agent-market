@@ -1,11 +1,12 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, input, output, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, booleanAttribute, ElementRef, afterNextRender, inject, input, output, signal, viewChild,
 } from '@angular/core';
 import { pickSubmission } from './autocomplete';
 
 @Component({
   selector: 'app-quick-add-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.inline]': 'inline()' },
   template: `
     @if (text().trim()) {
       <ul class="suggestions" role="listbox">
@@ -35,6 +36,8 @@ import { pickSubmission } from './autocomplete';
     :host { display: grid; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: calc(30px + env(safe-area-inset-bottom)); z-index: 30;
       box-sizing: border-box; padding: 10px; background: var(--paper); color: var(--ink);
       border: 2px solid var(--ink); border-radius: var(--radius-lg); max-width: 616px; margin: 0 auto; }
+    /* Non-fixed variant: the parent lays the panel out in its own flow (list screen footer). */
+    :host(.inline) { position: static; left: auto; right: auto; bottom: auto; max-width: none; margin: 0; z-index: auto; }
     .bar { display: flex; gap: var(--space-2); align-items: center; }
     input { flex: 1; min-width: 0; height: 56px; padding: 0 14px; border-radius: 4px; border: 0; box-sizing: border-box;
       background: var(--paper-2); color: var(--ink); font: 500 18px var(--font-mono); }
@@ -57,6 +60,8 @@ export class QuickAddBar {
   readonly placeholder = input.required<string>();
   readonly targetLabel = input.required<string | null>();
   readonly suggestions = input.required<string[]>();
+  /** Lay out in normal flow instead of fixed to the viewport bottom (and do not publish --bar-h). */
+  readonly inline = input(false, { transform: booleanAttribute });
   readonly submitted = output<string>();
   readonly targetClick = output<void>();
   readonly textChange = output<string>();
@@ -70,7 +75,7 @@ export class QuickAddBar {
     // Publish the bar's real height (suggestions included, safe-area included) so the FAB, toast
     // and page padding can stack above it.
     afterNextRender(() => {
-      if (typeof ResizeObserver === 'undefined') return;
+      if (typeof ResizeObserver === 'undefined' || this.inline()) return;
       const root = document.documentElement;
       // Distance from the viewport bottom to the panel's top, so the box's margin is stacked over too.
       const ro = new ResizeObserver(() => root.style.setProperty(
@@ -81,6 +86,10 @@ export class QuickAddBar {
         root.style.removeProperty('--bar-h');
       });
     });
+  }
+
+  focus(): void {
+    this.field().nativeElement.focus();
   }
 
   protected split(label: string): [string, string] {

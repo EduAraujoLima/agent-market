@@ -1,54 +1,67 @@
 @if (list(); as l) {
-  <main [class.no-bar]="readonly()">
-    <header class="top">
-      <a class="back" routerLink="/" aria-label="Voltar">←</a>
-      <h1><span aria-hidden="true">{{ icon() }}</span> {{ l.name }}</h1>
-      <span class="progress" aria-label="Itens no carrinho">{{ progress() }}</span>
-      <button type="button" class="icon-btn" aria-label="Mais opções" (click)="sheet.set('menu')">⋯</button>
+  <main>
+    <header class="head">
+      <div class="top">
+        <a class="back" routerLink="/" aria-label="Voltar">←</a>
+        <p class="meta status">{{ typeLabel() }} · {{ cart().length }} de {{ cart().length + pending().length }} no carrinho</p>
+        <button type="button" class="icon-btn" aria-label="Mais opções" (click)="sheet.set('menu')">⋯</button>
+      </div>
+      <h1>{{ l.name }}</h1>
+      @if (readonly()) {
+        <p class="done-note">Compra fechada. <button type="button" class="btn btn-outline repeat" (click)="repeat()">Repetir</button></p>
+      }
     </header>
 
-    @if (readonly()) {
-      <p class="done-note">Compra concluída. <button type="button" class="repeat" (click)="repeat()">Repetir</button></p>
-    } @else {
-      <div class="actions">
-        <button type="button" class="chip" (click)="sheet.set('share')">Compartilhar</button>
-        <button type="button" class="chip" (click)="sheet.set('forgot')">O que estou esquecendo?</button>
+    <div class="receipt sheet-receipt">
+      <div class="rows">
+        @for (g of groups(); track g.id) {
+          <section class="section">
+            <h2 class="meta section-title">{{ g.label }}</h2>
+            @for (i of g.items; track i.id) {
+              <app-item-row [item]="i" [readonly]="readonly()" [highlight]="highlightId() === i.id"
+                (toggled)="toggle(i)" (edit)="openEdit(i)" />
+            }
+          </section>
+        } @empty {
+          <p class="empty">
+            @if (filter() === 'cart') { Nada no carrinho ainda. }
+            @else if (cart().length) { Tudo no carrinho. }
+            @else { Lista vazia. Toque em + para adicionar o primeiro item. }
+          </p>
+        }
+        @if (!readonly() && !cart().length && pending().length && filter() === 'pending') {
+          <p class="hint-swipe">deslize o item → para carimbar</p>
+        }
       </div>
-    }
+    </div>
 
-    @for (g of groups(); track g.id) {
-      <section class="section">
-        <h2 class="section-title"><span aria-hidden="true">{{ g.icon }}</span> {{ g.label }}</h2>
-        @for (i of g.items; track i.id) {
-          <app-item-row [item]="i" [readonly]="readonly()" [highlight]="highlightId() === i.id"
-            (toggled)="toggle(i)" (edit)="openEdit(i)" />
+    <footer class="foot">
+      @if (!readonly()) {
+        @if (addOpen()) {
+          <app-quick-add-bar inline placeholder="adicionar item…" [targetLabel]="null" [suggestions]="quickSuggestions()"
+            (textChange)="text.set($event)" (submitted)="add($event)" />
         }
-      </section>
-    }
-
-    @if (cart().length) {
-      <section class="section cart">
-        <h2 class="cart-title">No carrinho ({{ cart().length }})</h2>
-        @for (i of cart(); track i.id) {
-          <app-item-row [item]="i" [readonly]="readonly()" [highlight]="highlightId() === i.id"
-            (toggled)="toggle(i)" (edit)="openEdit(i)" />
-        }
-      </section>
-    }
-
-    @if (!groups().length && !cart().length) {
-      <p class="empty">Lista vazia. Digite embaixo para adicionar o primeiro item.</p>
-    }
-
-    @if (!readonly()) {
-      <button type="button" class="finish" (click)="startComplete()">Concluir compra</button>
-    }
+      }
+      <div class="segmented" role="group" aria-label="Filtrar">
+        <button type="button" [attr.aria-pressed]="filter() === 'pending'" (click)="setFilter('pending')">Falta {{ pending().length }}</button>
+        <button type="button" [attr.aria-pressed]="filter() === 'cart'" (click)="setFilter('cart')">No carrinho {{ cart().length }}</button>
+      </div>
+      @if (!readonly()) {
+        <div class="actions">
+          <button type="button" class="btn btn-icon" aria-label="Adicionar item" [attr.aria-expanded]="addOpen()"
+            (click)="toggleAdd()">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+          <button type="button" class="btn btn-icon" aria-label="Enviar no WhatsApp" (click)="sheet.set('share')">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 14v5h14v-5" /></svg>
+          </button>
+          <button type="button" class="btn btn-primary finish" (click)="startComplete()">Fechar compra</button>
+        </div>
+      }
+    </footer>
   </main>
-
-  @if (!readonly()) {
-    <app-quick-add-bar placeholder="Adicionar item…" [targetLabel]="null" [suggestions]="quickSuggestions()"
-      (textChange)="text.set($event)" (submitted)="add($event)" />
-  }
 
   <app-bottom-sheet [open]="sheet() === 'edit'" (closed)="sheet.set(null)">
     <h2 class="sheet-title">Editar item</h2>
@@ -61,7 +74,7 @@
     <label for="edit-section">Seção</label>
     <select id="edit-section" [value]="draft().section" (change)="patchDraft('section', $event)">
       @for (s of sections; track s.id) {
-        <option [value]="s.id" [selected]="s.id === draft().section">{{ s.icon }} {{ s.label }}</option>
+        <option [value]="s.id" [selected]="s.id === draft().section">{{ s.label }}</option>
       }
     </select>
     <button type="button" class="primary" [disabled]="!draft().name.trim()" (click)="saveEdit()">Salvar</button>
@@ -79,6 +92,9 @@
   </app-bottom-sheet>
 
   <app-bottom-sheet [open]="sheet() === 'menu'" (closed)="sheet.set(null)">
+    @if (!readonly()) {
+      <button type="button" class="sheet-option" (click)="openForgot()">O que estou esquecendo?</button>
+    }
     <button type="button" class="sheet-option" (click)="openNameSheet('template')">Salvar como modelo</button>
     <button type="button" class="sheet-option" (click)="openNameSheet('rename')">Renomear</button>
     <button type="button" class="sheet-option danger" (click)="sheet.set('delete')">Apagar</button>

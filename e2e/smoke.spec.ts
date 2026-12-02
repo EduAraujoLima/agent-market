@@ -20,6 +20,7 @@ test('works offline after the first visit', async ({ page, context }) => {
   await page.reload();
   await expect(page.getByText('Arroz', { exact: true })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Adicionar item' }).click();
   const offlineAdd = page.getByRole('textbox', { name: 'Item a adicionar' });
   await offlineAdd.fill('Feijão');
   await offlineAdd.press('Enter');
