@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, input, output, signal, viewChild,
 } from '@angular/core';
+import { pickSubmission } from './autocomplete';
 
 @Component({
   selector: 'app-quick-add-bar',
@@ -22,7 +23,7 @@ import {
         [placeholder]="placeholder()" [value]="text()" aria-label="Item a adicionar"
         (input)="onInput($event)" (keydown.enter)="onEnter($event)" />
       <button type="button" class="add" aria-label="Adicionar" (mousedown)="$event.preventDefault()"
-        (click)="submit(suggestions()[0] ?? text())">+</button>
+        (click)="submit(pick())">+</button>
     </div>
     @if (targetLabel(); as label) {
       <button type="button" class="target" (mousedown)="$event.preventDefault()" (click)="targetClick.emit()">
@@ -77,6 +78,10 @@ export class QuickAddBar {
     });
   }
 
+  private pick(): string {
+    return pickSubmission(this.text(), this.suggestions());
+  }
+
   protected onInput(e: Event): void {
     const v = (e.target as HTMLInputElement).value;
     this.text.set(v);
@@ -85,7 +90,7 @@ export class QuickAddBar {
 
   protected onEnter(e: Event): void {
     e.preventDefault();
-    this.submit(this.suggestions()[0] ?? this.text());
+    this.submit(this.pick());
   }
 
   protected submit(value: string): void {

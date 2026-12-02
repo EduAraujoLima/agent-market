@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rankSuggestions } from './autocomplete';
+import { pickSubmission, rankSuggestions } from './autocomplete';
 
 describe('rankSuggestions', () => {
   it('returns nothing for blank text', () => {
@@ -25,5 +25,20 @@ describe('rankSuggestions', () => {
   it('caps at 5', () => {
     const dict = ['Pa1', 'Pa2', 'Pa3', 'Pa4', 'Pa5', 'Pa6', 'Pa7'];
     expect(rankSuggestions('pa', [], dict)).toEqual(['Pa1', 'Pa2', 'Pa3', 'Pa4', 'Pa5']);
+  });
+});
+
+describe('pickSubmission (R9)', () => {
+  it('uses the top suggestion when it is the only one', () => {
+    expect(pickSubmission('dipi', ['Dipirona'])).toBe('Dipirona');
+  });
+  it('uses the top suggestion when the text matches it exactly after normalizing', () => {
+    expect(pickSubmission('ACUCAR', ['Açúcar', 'Açúcar mascavo'])).toBe('Açúcar');
+  });
+  it('keeps the literal text when several suggestions exist and none equals it', () => {
+    expect(pickSubmission('pão', ['Pão francês', 'Pão de forma'])).toBe('pão');
+  });
+  it('returns the literal text when there are no suggestions', () => {
+    expect(pickSubmission('xyz', [])).toBe('xyz');
   });
 });

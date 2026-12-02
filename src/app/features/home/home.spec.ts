@@ -84,6 +84,20 @@ describe('Home', () => {
     expect(el().textContent).toContain('Dipirona');
   });
 
+  it('Enter with several suggestions and no exact match adds the literal text; the label follows that pick', async () => {
+    await store.createList({ name: 'Compras', type: 'mercado' });
+    await store.createList({ name: 'Casa', type: 'casa' });
+    await store.addItem((await store.createList({ name: 'Padaria', type: 'feira' })).id, { name: 'Pão de forma' });
+    await mount();
+    const spy = vi.spyOn(store, 'quickAdd');
+    await type('pão');
+    expect(el().querySelectorAll('[role="option"]').length).toBeGreaterThan(1);
+    expect(el().querySelector('.target')!.textContent).toContain(store.quickAddTarget('pão')!.name);
+    enter();
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith('pão', undefined));
+    await settled();
+  });
+
   it('Enter adds via quickAdd, toasts, clears and keeps focus', async () => {
     await store.createList({ name: 'Reposição', type: 'farmacia' });
     await store.createList({ name: 'Compras', type: 'mercado' });

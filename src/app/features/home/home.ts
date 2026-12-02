@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { DICTIONARY } from '../../domain/dictionary';
 import { LIST_TYPES, ShoppingList } from '../../domain/model';
 import { ShoppingStore } from '../../state/shopping-store';
-import { rankSuggestions } from '../../ui/autocomplete';
+import { pickSubmission, rankSuggestions } from '../../ui/autocomplete';
 import { BottomSheet } from '../../ui/bottom-sheet';
 import { QuickAddBar } from '../../ui/quick-add-bar';
 import { ToastService } from '../../ui/toast.service';
@@ -40,7 +40,7 @@ export class Home {
   protected readonly targetLabel = computed(() => {
     const chosen = this.override();
     if (chosen) return `→ ${chosen.name}`;
-    const list = this.store.quickAddTarget(this.suggestions()[0] ?? this.text());
+    const list = this.store.quickAddTarget(pickSubmission(this.text(), this.suggestions()));
     return list ? `→ ${list.name}` : '→ Compras (nova)';
   });
 
