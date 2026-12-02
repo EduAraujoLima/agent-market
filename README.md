@@ -1,59 +1,40 @@
-# ListaMercado
+# Lista de Mercado
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+App pessoal de lista de compras (mercado, farmácia, feira, casa e outros), feito como PWA: funciona offline depois da primeira visita, sem login e sem servidor. Os dados ficam no próprio aparelho (IndexedDB). Interface em pt-BR.
 
-## Development server
+Stack: Angular 22 (componentes standalone, signals, zoneless), Dexie, Service Worker do Angular.
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Desenvolvimento
 
 ```bash
-ng generate component component-name
+npm install
+npm start          # servidor de desenvolvimento em http://localhost:4200
+npm test           # testes unitários (Vitest via ng test)
+npm run build      # build de produção em dist/lista-mercado/browser
+npm run e2e        # teste de fumaça offline com Playwright (requer npm run build antes)
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+O teste e2e serve o build com `npx serve` na porta 4300, adiciona itens, fica offline e confirma que o app continua funcionando. Se o Chromium do Playwright não estiver instalado, use `npx playwright install chromium` uma vez (ou aponte `PW_CHROMIUM_PATH` para um Chromium existente).
 
-```bash
-ng generate --help
-```
+## Deploy no Cloudflare Pages
 
-## Building
+1. Conecte o repositório do GitHub em Workers & Pages > Create > Pages > Connect to Git.
+2. Framework preset: **None**.
+3. Build command: `npm run build`
+4. Build output directory: `dist/lista-mercado/browser`
+5. Variável de ambiente: `NODE_VERSION=22`
 
-To build the project run:
+`public/_redirects` envia qualquer rota para `/index.html` (SPA) e `public/_headers` mantém `index.html`, `ngsw.json`, `ngsw-worker.js` e `manifest.webmanifest` sem cache, para que atualizações cheguem; JS e CSS têm hash e cache longo.
 
-```bash
-ng build
-```
+## Instalar no iPhone
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+1. Abra o endereço do app no **Safari**.
+2. Toque em **Compartilhar** (quadrado com seta para cima).
+3. Toque em **Adicionar à Tela de Início** e confirme.
+4. Abra pelo ícone na Tela de Início; a partir daí ele funciona offline.
 
-## Running unit tests
+Quando houver uma nova versão, o app mostra "Nova versão disponível — atualizar". Ele nunca recarrega sozinho.
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Backup
 
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Os dados existem apenas neste aparelho. O iOS pode apagar dados de sites que ficam muito tempo sem uso, e desinstalar o app ou limpar os dados do Safari remove tudo. Faça backup com frequência: no app, use a tela de backup para exportar o arquivo `lista-mercado-backup-AAAA-MM-DD.json` e guarde-o no iCloud Drive, e-mail ou outro lugar seguro. O app lembra de fazer backup a cada 14 dias. Para restaurar, importe esse arquivo na mesma tela.

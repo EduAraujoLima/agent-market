@@ -40,6 +40,10 @@ export class ShoppingStore {
     () => this.loaded() && needsBackupReminder(this.settingsSig(), new Date()),
   );
 
+  private readonly initErrorSig = signal(false);
+  /** True when the local database could not be opened (e.g. IndexedDB blocked in a private tab). */
+  readonly initError = this.initErrorSig.asReadonly();
+
   dismissBackupReminder(): void {
     this.reminderDismissed.set(true);
   }
@@ -56,6 +60,23 @@ export class ShoppingStore {
     });
     await this.reload();
     this.loaded.set(true);
+  }
+
+  /** Like init(), but never rejects: a failure is exposed through initError so the shell can explain it. */
+  async initSafely(): Promise<void> {
+    try {
+      await this.init();
+    } catch {
+      this.initErrorSig.set(true);
+    }
+  }
+
+  async dismissInstallHint(): Promise<void> {
+    const now = this.now();
+    await this.repo.putSettings({
+      ...((await this.repo.getSettings()) ?? this.settingsSig()), installHintDismissed: true, updatedAt: now,
+    });
+    await this.reload();
   }
 
   itemsFor(listId: string) {

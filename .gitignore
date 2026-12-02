@@ -44,8 +44,6 @@ __screenshots__/
 Thumbs.db
 
 # Project
-/node_modules
-/dist
 /.angular
 .superpowers/
 test-results/

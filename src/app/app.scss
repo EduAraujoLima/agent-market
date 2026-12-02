@@ -1,0 +1,18 @@
+:host { display: block; }
+
+.banner {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4); padding-top: calc(var(--space-2) + env(safe-area-inset-top));
+  background: var(--accent); color: var(--accent-fg); font-size: .95rem;
+}
+.banner button {
+  flex: none; min-height: 44px; min-width: 44px; padding: 0 var(--space-4);
+  border: 1px solid currentColor; border-radius: var(--radius-lg);
+  background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+}
+
+.fatal {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: var(--space-5);
+  background: var(--bg); color: var(--text); text-align: center; font-size: 1.1rem;
+}

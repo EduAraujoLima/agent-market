@@ -134,4 +134,25 @@ describe('backup', () => {
     expect(needsBackupReminder({ ...settings, firstUseAt: ago(15) }, now)).toBe(true);
     expect(needsBackupReminder({ ...settings, firstUseAt: ago(100), lastBackupAt: ago(1) }, now)).toBe(false);
   });
+
+  describe('catalog entry validation', () => {
+    const withCatalog = (patch: Record<string, unknown>) => {
+      const o = valid();
+      o.catalog = [{ ...o.catalog[0], ...patch }];
+      return o;
+    };
+    it.each([
+      ['name not a string', { name: 5 }],
+      ['section not a string', { section: undefined }],
+      ['dismissedFor not an array', { dismissedFor: 'mercado' }],
+      ['purchaseCounts missing', { purchaseCounts: undefined }],
+      ['purchaseCounts an array', { purchaseCounts: [1] }],
+      ['purchaseCounts null', { purchaseCounts: null }],
+    ])('rejects a catalog entry with %s', (_label, patch) => {
+      expect(parse(withCatalog(patch))).toEqual({ ok: false, error: INVALID });
+    });
+    it('accepts a well-formed catalog', () => {
+      expect(parse(withCatalog({})).ok).toBe(true);
+    });
+  });
 });

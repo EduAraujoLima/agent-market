@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Dexie from 'dexie';
 import { DB_NAME, ShoppingRepository } from '../data/shopping-repository';
 import { parseBackup } from '../domain/backup';
@@ -208,5 +208,24 @@ describe('ShoppingStore', () => {
     await store.completeList(l.id, 'keep');
     expect(await store.completeList(l.id, 'move')).toEqual({});
     expect(store.settings().completedCounts.mercado).toBe(1);
+  });
+
+  it('dismissInstallHint persists settings.installHintDismissed', async () => {
+    expect(store.settings().installHintDismissed).toBe(false);
+    await store.dismissInstallHint();
+    expect(store.settings().installHintDismissed).toBe(true);
+    expect((await repo.getSettings())?.installHintDismissed).toBe(true);
+  });
+
+  it('initSafely records initError instead of throwing when storage is unavailable', async () => {
+    vi.spyOn(repo, 'transaction').mockRejectedValue(new Error('IndexedDB blocked'));
+    expect(store.initError()).toBe(false);
+    await expect(store.initSafely()).resolves.toBeUndefined();
+    expect(store.initError()).toBe(true);
+  });
+
+  it('initSafely leaves initError false on success', async () => {
+    await store.initSafely();
+    expect(store.initError()).toBe(false);
   });
 });
