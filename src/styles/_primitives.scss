@@ -1,0 +1,78 @@
+/*
+ * Shared "cupom" primitives (global classes). Colors come from tokens in styles.scss.
+ *
+ *   .receipt       paper surface, serrated top and bottom (::before / ::after masks). Put rows inside it.
+ *   .receipt-row   one receipt line, min-height 54px, flex, 17px mono, uppercase
+ *   .leader        dotted flex filler between a row's name and its quantity
+ *   .meta          12px mono, muted, uppercase (small captions, section labels)
+ *   .btn           base button, 56px tall, 2px ink border (secondary look); combine with the variants:
+ *   .btn-primary   filled accent button (display font, 18px bold)
+ *   .btn-outline   explicit outline variant (same as the bare .btn look)
+ *   .btn-icon      56px square icon button (use with .btn)
+ *   .field         text input: 2px ink border, mono, 16px (no iOS zoom), min-height 48px
+ *   .segmented     2px ink frame with button[aria-pressed] segments (pressed = filled ink)
+ *   .chip-add      dashed small chip, e.g. "+ LEITE" suggestion
+ */
+.receipt {
+  display: flex; flex-direction: column; position: relative;
+  background: var(--paper); color: var(--ink);
+  &::before, &::after {
+    content: ''; display: block; flex: none; height: 12px; background: var(--paper);
+  }
+  &::before {
+    -webkit-mask: radial-gradient(circle 6px at 50% 0, transparent 98%, #000) 0 0 / 16px 100%;
+    mask: radial-gradient(circle 6px at 50% 0, transparent 98%, #000) 0 0 / 16px 100%;
+  }
+  &::after {
+    -webkit-mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, #000) 0 0 / 16px 100%;
+    mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, #000) 0 0 / 16px 100%;
+  }
+}
+
+.receipt-row {
+  display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 16px;
+  font: 400 17px/1.25 var(--font-mono); text-transform: uppercase; color: var(--ink);
+}
+
+.leader { flex: 1; min-width: 12px; align-self: center; border-bottom: 2px dotted var(--rule); }
+
+.meta {
+  margin: 0; font: 400 12px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .02em; color: var(--muted);
+}
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 56px; padding: 0 var(--space-4); border: 2px solid var(--ink); border-radius: var(--radius-lg);
+  background: var(--paper); color: var(--ink); font: 600 16px/1 var(--font-mono); cursor: pointer; text-decoration: none;
+  &:disabled { opacity: .5; cursor: default; }
+}
+.btn-outline { border: 2px solid var(--ink); background: var(--paper); color: var(--ink); }
+.btn-primary {
+  border-color: var(--accent); background: var(--accent); color: var(--accent-fg); font: 700 18px/1 var(--font-display);
+}
+.btn-icon { width: 56px; padding: 0; flex: none; }
+
+.field {
+  width: 100%; min-height: 48px; padding: 0 var(--space-4); border: 2px solid var(--ink); border-radius: var(--radius-lg);
+  background: var(--paper); color: var(--ink); font: 400 16px/1.2 var(--font-mono);
+  &::placeholder { color: var(--muted); opacity: 1; }
+}
+
+.segmented {
+  display: flex; padding: 3px; border: 2px solid var(--ink); border-radius: var(--radius-lg); background: var(--paper);
+  button {
+    flex: 1; min-height: 44px; border: 0; border-radius: 3px; background: transparent; color: var(--ink);
+    font: 500 15px/1 var(--font-mono); text-transform: uppercase; cursor: pointer;
+    &[aria-pressed='true'] { background: var(--ink); color: var(--paper); font-weight: 600; }
+  }
+}
+
+.chip-add {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3);
+  border: 1.5px dashed var(--muted); border-radius: var(--radius-lg); background: transparent; color: var(--ink);
+  font: 500 14px/1 var(--font-mono); text-transform: uppercase; cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}

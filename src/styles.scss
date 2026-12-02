@@ -1,47 +1,68 @@
+@use './styles/primitives';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+@import '@fontsource/ibm-plex-sans-condensed/500.css';
+@import '@fontsource/ibm-plex-sans-condensed/700.css';
+
+/* Design tokens: "Cupom + Uma mao". Colors only live here; components reference the tokens. */
 :root {
   color-scheme: light dark;
-  --bg: #f6f7f5;
-  --surface: #ffffff;
-  --surface-2: #eef0ec;
-  --border: #dfe3dc;
-  --text: #1b2420;
-  --text-muted: #5f6b64;
-  --accent: #1f7a4d;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-display: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
+
+  --bg: #e4e6ea;
+  --paper: #ffffff;
+  --paper-2: #f1f2f4;
+  --ink: #23262b;
+  --muted: #5f646b;
+  --rule: #c3c7cd;
+  --rule-soft: #e1e3e7;
+  --accent: #1f4fd1;
+  --accent-tint: #eaf0ff;
   --accent-fg: #ffffff;
-  --scrim: rgba(10, 16, 12, .45);
-  --highlight: #fff1b8;
+  --scrim: rgba(19, 21, 24, .5);
+  --highlight: #dbe5ff;
   --danger: #b3261e;
   --danger-fg: #ffffff;
-  --toast-bg: #1b2420;
-  --toast-fg: #f6f7f5;
-  --toast-accent: #8be0b3;
-  --shadow-2: 0 4px 16px rgba(20, 30, 24, .16);
-  --shadow-3: 0 -8px 32px rgba(20, 30, 24, .2);
-  --radius-lg: 14px;
-  --radius-xl: 22px;
+  --toast-bg: var(--ink);
+  --toast-fg: var(--paper);
+  --toast-accent: #9db4ff;
+  --shadow-2: 0 4px 16px rgba(35, 38, 43, .18);
+  --shadow-3: 0 -8px 32px rgba(35, 38, 43, .22);
+
+  /* Legacy names, mapped so screens not yet redesigned keep rendering. */
+  --surface: var(--paper);
+  --surface-2: var(--paper-2);
+  --border: var(--rule);
+  --text: var(--ink);
+  --text-muted: var(--muted);
+
+  --radius-lg: 6px;
+  --radius-xl: 6px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --bar-h: 124px; /* updated at runtime by QuickAddBar */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101512;
-    --surface: #19201c;
-    --surface-2: #232b26;
-    --border: #2f3932;
-    --text: #e8efe9;
-    --text-muted: #9aa89f;
-    --accent: #4cc489;
-    --accent-fg: #07130c;
-    --scrim: rgba(0, 0, 0, .6);
-    --highlight: #4a4320;
+    --bg: #131518;
+    --paper: #1e2125;
+    --paper-2: #282c31;
+    --ink: #e6e8eb;
+    --muted: #a3a8b0;
+    --rule: #3a3f46;
+    --rule-soft: #2c3036;
+    --accent: #8ea8ff;
+    --accent-tint: #1c2747;
+    --accent-fg: #0e1a3d;
+    --scrim: rgba(0, 0, 0, .65);
+    --highlight: #28345e;
     --danger: #ff8a80;
     --danger-fg: #3b0a07;
-    --toast-bg: #e8efe9;
-    --toast-fg: #101512;
-    --toast-accent: #1f7a4d;
-    --shadow-2: 0 4px 16px rgba(0, 0, 0, .5);
-    --shadow-3: 0 -8px 32px rgba(0, 0, 0, .6);
+    --toast-accent: #1f4fd1;
+    --shadow-2: 0 4px 16px rgba(0, 0, 0, .55);
+    --shadow-3: 0 -8px 32px rgba(0, 0, 0, .65);
   }
 }
 
@@ -51,9 +72,12 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-mono);
   line-height: 1.4;
   -webkit-tap-highlight-color: transparent;
   padding-top: env(safe-area-inset-top);
 }
 a, button { touch-action: manipulation; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--font-display); }

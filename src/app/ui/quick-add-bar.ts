@@ -33,21 +33,22 @@ import { pickSubmission } from './autocomplete';
   styles: `
     :host { display: grid; gap: var(--space-1); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
       padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
-      background: var(--surface); border-top: 1px solid var(--border); }
+      background: var(--paper); color: var(--ink); border-top: 2px solid var(--ink); }
     .bar { display: flex; gap: var(--space-2); }
     input { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--space-4); border-radius: var(--radius-lg);
-      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
+      border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font-family: var(--font-mono); font-size: 16px; }
+    input::placeholder { color: var(--muted); opacity: 1; }
     input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-    .add { width: 48px; min-height: 48px; border: 0; border-radius: var(--radius-lg); background: var(--accent);
-      color: var(--accent-fg); font-size: 26px; line-height: 1; cursor: pointer; }
+    .add { width: 48px; min-height: 48px; border: 2px solid var(--accent); border-radius: var(--radius-lg); background: var(--accent);
+      color: var(--accent-fg); font-family: var(--font-mono); font-size: 26px; line-height: 1; cursor: pointer; }
     .target { justify-self: start; min-height: 44px; padding: 0 var(--space-3); border: 0; background: none;
-      color: var(--accent); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+      color: var(--accent); font-family: var(--font-mono); font-size: 13px; font-weight: 600; text-transform: uppercase; cursor: pointer; }
     .suggestions { list-style: none; margin: 0; padding: 0; border-radius: var(--radius-lg);
-      background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+      background: var(--paper); border: 2px solid var(--ink); overflow: hidden; }
     .suggestions button { width: 100%; min-height: 44px; padding: 0 var(--space-4); border: 0; background: none;
-      color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-    .suggestions li + li button { border-top: 1px solid var(--border); }
-    .literal { color: var(--text-muted); }
+      color: var(--ink); font-family: var(--font-mono); font-size: 15px; text-align: left; cursor: pointer; }
+    .suggestions li + li button { border-top: 2px dashed var(--rule-soft); }
+    .literal { color: var(--muted); }
   `,
 })
 export class QuickAddBar {
