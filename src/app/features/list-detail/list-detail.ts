@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { DICTIONARY } from '../../domain/dictionary';
 import { LIST_TYPES, ListItem, SECTIONS, SectionId } from '../../domain/model';
+import { normalizeName } from '../../domain/normalize';
 import { Suggestion } from '../../domain/suggestions';
 import { formatListForWhatsApp } from '../../domain/whatsapp';
 import { ShareService } from '../../platform/share.service';
@@ -33,6 +34,7 @@ export class ListDetail {
   private readonly router = inject(Router);
   private readonly shareSvc = inject(ShareService);
   private readonly toast = inject(ToastService);
+  private busy = false;
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly sections = SECTIONS;
@@ -110,24 +112,37 @@ export class ListDetail {
     this.draft.update(d => ({ ...d, [key]: (e.target as HTMLInputElement).value }));
   }
 
+  private async attempt(fn: () => Promise<void>): Promise<void> {
+    try {
+      await fn();
+    } catch {
+      this.toast.show('Algo deu errado. Tente de novo.');
+    }
+  }
+
   protected async saveEdit(): Promise<void> {
     const item = this.editing();
     const d = this.draft();
-    if (!item || !d.name.trim()) return;
+    const name = d.name.trim();
+    if (!item || !name) return;
+    const dup = this.items().find(i => i.id !== item.id && normalizeName(i.name) === normalizeName(name));
+    if (dup) {
+      this.toast.show(`${dup.name} já está na lista`);
+      return;
+    }
     const { quantity: _q, note: _n, ...rest } = item;
     const quantity = d.quantity.trim();
     const note = d.note.trim();
     this.sheet.set(null);
-    await this.store.updateItem({
-      ...rest, name: d.name.trim(), section: d.section,
-      ...(quantity ? { quantity } : {}), ...(note ? { note } : {}),
-    });
+    await this.attempt(() => this.store.updateItem({
+      ...rest, name, section: d.section, ...(quantity ? { quantity } : {}), ...(note ? { note } : {}),
+    }));
   }
 
   protected async removeEdited(): Promise<void> {
     const item = this.editing();
     this.sheet.set(null);
-    if (item) await this.store.deleteItem(item.id);
+    if (item) await this.attempt(() => this.store.deleteItem(item.id));
   }
 
   protected async share(): Promise<void> {
@@ -150,26 +165,34 @@ export class ListDetail {
     if (!l || !name) return;
     const kind = this.sheet();
     this.sheet.set(null);
-    if (kind === 'rename') await this.store.renameList(l.id, name);
-    else {
-      await this.store.saveListAsTemplate(l.id, name);
-      this.toast.show('Modelo salvo');
-    }
+    await this.attempt(async () => {
+      if (kind === 'rename') await this.store.renameList(l.id, name);
+      else {
+        await this.store.saveListAsTemplate(l.id, name);
+        this.toast.show('Modelo salvo');
+      }
+    });
   }
 
   protected async deleteList(): Promise<void> {
     const l = this.list();
     this.sheet.set(null);
     if (!l) return;
-    await this.store.deleteList(l.id);
-    this.toast.show('Lista apagada');
+    await this.attempt(async () => {
+      await this.store.deleteList(l.id);
+      this.toast.show('Lista apagada');
+    });
   }
 
   protected async repeat(): Promise<void> {
     const l = this.list();
-    if (!l) return;
-    const copy = await this.store.createList({ name: l.name, type: l.type, fromListId: l.id });
-    await this.router.navigateByUrl(`/lista/${copy.id}`);
+    if (!l || this.busy) return;
+    this.busy = true;
+    await this.attempt(async () => {
+      const copy = await this.store.createList({ name: l.name, type: l.type, fromListId: l.id });
+      await this.router.navigateByUrl(`/lista/${copy.id}`);
+    });
+    this.busy = false;
   }
 
   protected addSuggestion(s: Suggestion): void {
@@ -195,9 +218,13 @@ export class ListDetail {
   protected async finish(choice: UncheckedChoice): Promise<void> {
     const l = this.list();
     this.sheet.set(null);
-    if (!l) return;
-    await this.store.completeList(l.id, choice);
-    this.toast.show('Compra concluída');
-    await this.router.navigateByUrl('/');
+    if (!l || l.status !== 'active' || this.busy) return;
+    this.busy = true;
+    await this.attempt(async () => {
+      await this.store.completeList(l.id, choice);
+      this.toast.show('Compra concluída');
+      await this.router.navigateByUrl('/');
+    });
+    this.busy = false;
   }
 }

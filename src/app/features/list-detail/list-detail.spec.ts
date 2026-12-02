@@ -236,18 +236,76 @@ describe('ListDetail', () => {
     expect(store.activeLists().some(l => l.id !== list.id)).toBe(true);
   });
 
+  const sug = [{ name: 'Sal', section: 'mercearia' as const, reason: 'basic' as const }];
+
+  it('skips the suggestions sheet when there are no suggestions', async () => {
+    const list = await seed();
+    vi.spyOn(store, 'suggestionsFor').mockReturnValue([]);
+    await mount(list.id);
+    await click(btn('Concluir compra'));
+    expect(el().textContent).not.toContain('Não está esquecendo nada?');
+    expect(el().textContent).toContain('Mover para nova lista');
+  });
+
   it('skips the unchecked question when everything is checked', async () => {
-    const list = await store.createList({ name: 'Farmácia', type: 'casa' });
+    const list = await store.createList({ name: 'Casa', type: 'casa' });
     await store.addItem(list.id, { name: 'Esponja' });
     await store.toggleItem(items(list.id)[0].id);
+    vi.spyOn(store, 'suggestionsFor').mockReturnValue(sug);
     await mount(list.id);
     const complete = vi.spyOn(store, 'completeList');
     await click(btn('Concluir compra'));
-    // 'casa' with no basics seeded -> may skip suggestions; otherwise continue
-    if (el().textContent!.includes('Não está esquecendo nada?')) await click(btn('Concluir mesmo assim'));
+    expect(el().textContent).toContain('Não está esquecendo nada?');
+    await click(btn('Concluir mesmo assim'));
     await vi.waitFor(() => expect(complete).toHaveBeenCalledWith(list.id, 'keep'));
     expect(el().textContent).not.toContain('Mover para nova lista');
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/'));
+  });
+
+  it.each([['Manter nesta lista', 'keep', 3], ['Descartar', 'discard', 0]] as const)(
+    'unchecked choice %s persists its effect', async (label, choice, left) => {
+      const list = await seed();
+      vi.spyOn(store, 'suggestionsFor').mockReturnValue([]);
+      await store.toggleItem(items(list.id)[0].id);
+      await mount(list.id);
+      const complete = vi.spyOn(store, 'completeList');
+      await click(btn('Concluir compra'));
+      await click(btn(label));
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledWith(list.id, choice));
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/'));
+      expect(store.lists().find(l => l.id === list.id)!.status).toBe('completed');
+      expect(items(list.id).filter(i => !i.checked)).toHaveLength(left);
+      expect(store.activeLists()).toHaveLength(0);
+    },
+  );
+
+  it('a failed completion shows an error toast and does not navigate', async () => {
+    const list = await seed();
+    vi.spyOn(store, 'suggestionsFor').mockReturnValue([]);
+    vi.spyOn(store, 'completeList').mockRejectedValue(new Error('boom'));
+    await mount(list.id);
+    await click(btn('Concluir compra'));
+    await click(btn('Descartar'));
+    await vi.waitFor(() => {
+      toastFixture.detectChanges();
+      expect(toastText()).toContain('Algo deu errado. Tente de novo.');
+    });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('refuses to rename an item to a name already in the list', async () => {
+    const list = await seed();
+    await mount(list.id);
+    const spy = vi.spyOn(store, 'updateItem');
+    await click(rowByName('Arroz').querySelector('.edit') as HTMLElement);
+    const f = el().querySelector('#edit-name') as HTMLInputElement;
+    f.value = 'feijao';
+    f.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await click(btn('Salvar'));
+    toastFixture.detectChanges();
+    expect(toastText()).toContain('Feijão já está na lista');
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('"não preciso" dismisses a suggestion', async () => {

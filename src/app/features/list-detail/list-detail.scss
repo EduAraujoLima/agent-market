@@ -31,7 +31,7 @@ input[type='text'], select { width: 100%; min-height: 48px; padding: 0 var(--spa
   font: inherit; font-weight: 600; cursor: pointer; }
 .primary { border: 0; background: var(--accent); color: var(--accent-fg); }
 .primary:disabled { opacity: .5; }
-.danger-bg { background: var(--danger); color: #fff; }
+.danger-bg { background: var(--danger); color: var(--danger-fg); }
 .plain { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
 .plain.danger, .sheet-option.danger { color: var(--danger); }
 .sheet-option { display: flex; align-items: center; width: 100%; min-height: 52px; padding: 0 var(--space-2); border: 0;
