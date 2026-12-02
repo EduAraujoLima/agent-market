@@ -1,0 +1,152 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Dexie from 'dexie';
+import { DB_NAME, ShoppingRepository } from '../../data/shopping-repository';
+import { ShoppingStore } from '../../state/shopping-store';
+import { ToastService } from '../../ui/toast.service';
+import { Toast } from '../../ui/toast';
+import { Home } from './home';
+
+describe('Home', () => {
+  let store: ShoppingStore;
+  let repo: ShoppingRepository;
+  let dbName: string;
+  let fixture: ComponentFixture<Home>;
+  let toastFixture: ComponentFixture<Toast>;
+  let n = 0;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const input = () => el().querySelector('input') as HTMLInputElement;
+
+  async function mount() {
+    // Creating a fixture removes earlier root elements, so Home is created last; focus needs a connected element.
+    toastFixture = TestBed.createComponent(Toast);
+    fixture = TestBed.createComponent(Home);
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    toastFixture.detectChanges();
+  }
+  async function type(text: string) {
+    input().value = text;
+    input().dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+  function enter() {
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  }
+  /** Waits for the in-flight quickAdd to finish (it toasts at the end) so teardown doesn't close the DB under it. */
+  const settled = () => vi.waitFor(() => expect(TestBed.inject(ToastService).current()).not.toBeNull());
+  const toastText = () => (toastFixture.nativeElement as HTMLElement).textContent ?? '';
+
+  beforeEach(async () => {
+    dbName = `home-test-${Date.now()}-${n++}`;
+    TestBed.configureTestingModule({
+      providers: [{ provide: DB_NAME, useValue: dbName }, provideRouter([])],
+    });
+    store = TestBed.inject(ShoppingStore);
+    repo = TestBed.inject(ShoppingRepository);
+    await store.init();
+  });
+  afterEach(async () => {
+    fixture?.nativeElement.remove();
+    TestBed.inject(ToastService).dismiss();
+    repo.close();
+    await Dexie.delete(dbName);
+  });
+
+  it('groups active lists by type with icon and progress', async () => {
+    const compra = await store.createList({ name: 'Compra da semana', type: 'mercado' });
+    for (const name of ['Arroz', 'Feijão', 'Leite']) await store.addItem(compra.id, { name });
+    const first = store.itemsFor(compra.id)()[0];
+    await store.toggleItem(first.id);
+    await store.createList({ name: 'Reposição', type: 'farmacia' });
+    await mount();
+
+    const groups = [...el().querySelectorAll('.group')].map(g => g.querySelector('h2')!.textContent!.trim());
+    expect(groups).toEqual(['🛒 Mercado', '💊 Farmácia']);
+    const rows = [...el().querySelectorAll('.list-row')].map(
+      r => `${r.querySelector('.name')!.textContent} ${r.querySelector('.progress')!.textContent}`,
+    );
+    expect(rows).toEqual(['Compra da semana 1/3', 'Reposição 0/0']);
+    expect(el().querySelector('a[href="/nova"]')?.textContent).toContain('Nova lista');
+    expect(el().textContent).toContain('Modelos');
+    expect(el().textContent).toContain('Histórico');
+    expect(el().textContent).toContain('Config');
+  });
+
+  it('shows the resolved target for the typed item', async () => {
+    await store.createList({ name: 'Reposição', type: 'farmacia' });
+    await store.createList({ name: 'Compras', type: 'mercado' });
+    await mount();
+    await type('dipi');
+    expect(el().querySelector('.target')!.textContent).toContain('→ Reposição');
+    expect(el().textContent).toContain('Dipirona');
+  });
+
+  it('Enter adds via quickAdd, toasts, clears and keeps focus', async () => {
+    await store.createList({ name: 'Reposição', type: 'farmacia' });
+    await store.createList({ name: 'Compras', type: 'mercado' });
+    await mount();
+    const spy = vi.spyOn(store, 'quickAdd');
+    await type('dipi');
+   
+    enter();
+    await vi.waitFor(() => {
+      toastFixture.detectChanges();
+      expect(toastText()).toContain('Dipirona adicionado em Reposição');
+    });
+    expect(spy).toHaveBeenCalledWith('Dipirona', undefined);
+    expect(input().value).toBe('');
+    expect(document.activeElement).toBe(input());
+  });
+
+  it('literal row adds exactly what was typed', async () => {
+    await store.createList({ name: 'Compras', type: 'mercado' });
+    await mount();
+    const spy = vi.spyOn(store, 'quickAdd');
+    await type('dipi');
+    const literal = [...el().querySelectorAll('button')].find(b => b.textContent!.includes('Adicionar “dipi”'))!;
+    literal.click();
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith('dipi', undefined));
+    await settled();
+  });
+
+  it('toasts a duplicate', async () => {
+    const farm = await store.createList({ name: 'Reposição', type: 'farmacia' });
+    await store.addItem(farm.id, { name: 'Dipirona' });
+    await mount();
+    await type('dipirona');
+    enter();
+    await vi.waitFor(() => {
+      toastFixture.detectChanges();
+      expect(toastText()).toContain('Dipirona já está em Reposição');
+    });
+  });
+
+  it('target sheet lists active lists and the choice is passed as targetListId', async () => {
+    await store.createList({ name: 'Reposição', type: 'farmacia' });
+    const casa = await store.createList({ name: 'Casa nova', type: 'casa' });
+    await mount();
+    const spy = vi.spyOn(store, 'quickAdd');
+    (el().querySelector('.target') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const options = [...el().querySelectorAll('app-bottom-sheet .sheet-option')];
+    expect(options.map(o => o.textContent!.trim())).toEqual(
+      expect.arrayContaining([expect.stringContaining('Reposição'), expect.stringContaining('Casa nova')]),
+    );
+    (options.find(o => o.textContent!.includes('Casa nova')) as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(el().querySelector('.target')!.textContent).toContain('→ Casa nova');
+
+    await type('Arroz');
+    enter();
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith('Arroz', casa.id));
+    await settled();
+  });
+
+  it('with no lists the label reads → Compras (nova)', async () => {
+    await mount();
+    expect(el().querySelector('.target')!.textContent).toContain('→ Compras (nova)');
+  });
+});

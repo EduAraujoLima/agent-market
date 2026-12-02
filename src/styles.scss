@@ -1,1 +1,53 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --surface-2: #eef0ec;
+  --border: #dfe3dc;
+  --text: #1b2420;
+  --text-muted: #5f6b64;
+  --accent: #1f7a4d;
+  --accent-fg: #ffffff;
+  --scrim: rgba(10, 16, 12, .45);
+  --toast-bg: #1b2420;
+  --toast-fg: #f6f7f5;
+  --toast-accent: #8be0b3;
+  --shadow-2: 0 4px 16px rgba(20, 30, 24, .16);
+  --shadow-3: 0 -8px 32px rgba(20, 30, 24, .2);
+  --radius-lg: 14px;
+  --radius-xl: 22px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+  --bar-h: 112px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101512;
+    --surface: #19201c;
+    --surface-2: #232b26;
+    --border: #2f3932;
+    --text: #e8efe9;
+    --text-muted: #9aa89f;
+    --accent: #4cc489;
+    --accent-fg: #07130c;
+    --scrim: rgba(0, 0, 0, .6);
+    --toast-bg: #e8efe9;
+    --toast-fg: #101512;
+    --toast-accent: #1f7a4d;
+    --shadow-2: 0 4px 16px rgba(0, 0, 0, .5);
+    --shadow-3: 0 -8px 32px rgba(0, 0, 0, .6);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+  padding-top: env(safe-area-inset-top);
+}
+a, button { touch-action: manipulation; }
