@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { SwUpdate, VersionEvent } from '@angular/service-worker';
 import { Subject } from 'rxjs';
@@ -12,7 +13,12 @@ const IPADOS_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/6
 
 describe('PwaService', () => {
   const versionUpdates = new Subject<VersionEvent>();
-  const sw = { isEnabled: true, versionUpdates, activateUpdate: vi.fn(async () => true) };
+  const unrecoverable = new Subject<{ type: 'UNRECOVERABLE_STATE'; reason: string }>();
+  const sw = {
+    isEnabled: true, versionUpdates, unrecoverable,
+    activateUpdate: vi.fn(async () => true), checkForUpdate: vi.fn(async () => false),
+  };
+  let doc: EventTarget & { visibilityState: string };
   const reload = vi.fn();
   const storeStub = {
     settings: vi.fn(() => ({ seeded: true, installHintDismissed: false })),
@@ -24,6 +30,7 @@ describe('PwaService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SwUpdate, useValue: sw },
+        { provide: DOCUMENT, useValue: doc },
         { provide: NAVIGATOR, useValue: { storage: { persist }, ...nav } },
         { provide: RELOAD_LOCATION, useValue: { reload } },
         { provide: ShoppingStore, useValue: storeStub },
@@ -34,6 +41,8 @@ describe('PwaService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    sw.isEnabled = true;
+    doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
     storeStub.settings.mockReturnValue({ seeded: true, installHintDismissed: false });
   });
 
@@ -110,5 +119,41 @@ describe('PwaService', () => {
     TestBed.resetTestingModule();
     persist.mockRejectedValueOnce(new Error('nope'));
     await expect(setup({ userAgent: DESKTOP_UA }).requestPersistence()).resolves.toBeUndefined();
+  });
+
+  it('checks for an update when the app becomes visible again (iOS standalone resumes instead of relaunching)', () => {
+    const pwa = setup({ userAgent: IPHONE_UA });
+    pwa.init();
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(sw.checkForUpdate).not.toHaveBeenCalled();
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(sw.checkForUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not check for updates when the service worker is disabled, and swallows check failures', async () => {
+    sw.isEnabled = false;
+    setup({ userAgent: DESKTOP_UA }).init();
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(sw.checkForUpdate).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    sw.isEnabled = true;
+    sw.checkForUpdate.mockRejectedValueOnce(new Error('offline'));
+    setup({ userAgent: DESKTOP_UA }).init();
+    doc.dispatchEvent(new Event('visibilitychange'));
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  it('an unrecoverable service worker state surfaces the update banner so the user can reload', async () => {
+    const pwa = setup({ userAgent: DESKTOP_UA });
+    pwa.init();
+    expect(pwa.updateAvailable()).toBe(false);
+    unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'hash mismatch' });
+    expect(pwa.updateAvailable()).toBe(true);
+    sw.activateUpdate.mockRejectedValueOnce(new Error('no update'));
+    await pwa.applyUpdate();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

@@ -15,6 +15,7 @@ const IOS_UA = /iPhone|iPad|iPod/;
 @Injectable({ providedIn: 'root' })
 export class PwaService {
   private readonly sw = inject(SwUpdate);
+  private readonly doc = inject(DOCUMENT);
   private readonly nav = inject(NAVIGATOR) as Navigator & { standalone?: boolean };
   private readonly location = inject(RELOAD_LOCATION);
   private readonly store = inject(ShoppingStore);
@@ -40,11 +41,23 @@ export class PwaService {
     this.sw.versionUpdates.subscribe(e => {
       if (e.type === 'VERSION_READY') this.updateSig.set(true);
     });
+    // A broken SW state cannot self-heal: offer the same reload path as a ready update.
+    this.sw.unrecoverable.subscribe(() => this.updateSig.set(true));
+    // iOS standalone apps resume rather than relaunch, so the SW would never re-check on its own.
+    this.doc.addEventListener('visibilitychange', () => {
+      if (this.doc.visibilityState === 'visible' && this.sw.isEnabled) {
+        this.sw.checkForUpdate().catch(() => undefined);
+      }
+    });
     void this.requestPersistence();
   }
 
   async applyUpdate(): Promise<void> {
-    await this.sw.activateUpdate();
+    try {
+      await this.sw.activateUpdate();
+    } catch {
+      // Nothing to activate (e.g. unrecoverable state): a plain reload still recovers.
+    }
     this.location.reload();
   }
 

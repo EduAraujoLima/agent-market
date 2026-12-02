@@ -197,12 +197,12 @@ export class ListDetail {
 
   protected addSuggestion(s: Suggestion): void {
     const l = this.list();
-    if (l) void this.store.addItem(l.id, { name: s.name, section: s.section });
+    if (l) void this.attempt(async () => { await this.store.addItem(l.id, { name: s.name, section: s.section }); });
   }
 
   protected dismissSuggestion(s: Suggestion): void {
     const l = this.list();
-    if (l) void this.store.dismiss(l.id, s);
+    if (l) void this.attempt(() => this.store.dismiss(l.id, s));
   }
 
   protected startComplete(): void {

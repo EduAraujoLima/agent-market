@@ -321,6 +321,21 @@ describe('ListDetail', () => {
     await vi.waitFor(() => expect([...el().querySelectorAll('.suggestion .s-name')].map(e => e.textContent!.trim())).not.toContain(name));
   });
 
+  it.each([
+    ['add', '.suggestion .s-add', 'addItem'],
+    ['dismiss', '.suggestion .s-skip', 'dismiss'],
+  ] as const)('a failed suggestion %s shows an error toast instead of an unhandled rejection', async (_l, selector, method) => {
+    const list = await seed();
+    await mount(list.id);
+    vi.spyOn(store, method).mockRejectedValue(new Error('boom'));
+    await click(btn('O que estou esquecendo?'));
+    await click(el().querySelector(selector) as HTMLElement);
+    await vi.waitFor(() => {
+      toastFixture.detectChanges();
+      expect(toastText()).toContain('Algo deu errado. Tente de novo.');
+    });
+  });
+
   it('overflow menu: save as template, rename, delete with confirmation', async () => {
     const list = await seed();
     await mount(list.id);
